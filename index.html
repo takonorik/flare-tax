@@ -838,6 +838,8 @@
     }
     .doc .svc-rows li:last-child { border-bottom: 0; }
     .svc-pills { display: inline-flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; flex-shrink: 0; }
+    .doc .svc-why { margin: 2px 0 6px; padding: 7px 10px; border-radius: 10px; background: var(--pink-soft); font-size: 0.75rem; line-height: 1.6; }
+    .svc-why b { display: block; font-size: 0.68rem; font-weight: 900; color: var(--pink); }
     .doc .svc-note { margin: -4px 0 8px; font-size: 0.78rem; color: var(--muted); }
     .status-badge.mono { font-family: var(--mono); letter-spacing: 0; }
     /* カードのピルは DEFIFEE・差分計上 など長めの語も入るので、その幅にそろえる */
@@ -1271,6 +1273,14 @@
           <span><span class="status-badge status-review">要確認</span>自分で種類を選ぶ</span>
         </div>
 
+        <p>判定は、画面に出る名前ではなく、<strong>コントラクトのアドレス・関数・イベント（取引の記録）</strong>で行います。迷いやすいサービスには「判断基準」を付けました。共通の決まりは次のとおりです。</p>
+        <ul>
+          <li><strong>Swap は、受け取る量が決まった時点</strong>で計上します。</li>
+          <li><strong>比率が増えていくトークン（sFLR などの LST）は別のコイン</strong>なので Swap。<strong>中身と1対1の包みトークン（WFLR など）は同じコイン</strong>なので出力しません。</li>
+          <li>預け入れは差分計上。<strong>元本を超えて戻った分だけ</strong>が BONUS です。</li>
+          <li><strong>決め手が無い取引は推測せず、要確認</strong>にします。知らないコントラクトから受け取っただけの取引や、確認していない Vault がこれに当たります。</li>
+        </ul>
+
         <h3 class="svc-cat">Flare 本体</h3>
         <div class="svc-grid">
           <div class="svc-card">
@@ -1281,6 +1291,7 @@
               <li><span>登録ウォレット間の移動</span><span class="svc-pills"><span class="status-badge status-skip">スキップ</span></span></li>
               <li><span>同じアドレスへの送付</span><span class="svc-pills"><span class="status-badge status-skip">スキップ</span></span></li>
             </ul>
+            <p class="svc-why"><b>判断基準</b>送った相手が自分かどうかは、記録だけでは分かりません。登録したウォレット同士の移動だけを自動でスキップします。</p>
             <button type="button" class="svc-go" data-go="lb-basic">区分けを見る ↓</button>
           </div>
           <div class="svc-card">
@@ -1307,7 +1318,9 @@
               <li><span>rFLR の受け取り</span><span class="svc-pills"><span class="status-badge status-skip">スキップ</span></span></li>
               <li><span>rFLR を WFLR に変換</span><span class="svc-pills"><span class="status-badge status-export mono">BONUS</span></span></li>
               <li><span>自動クレームの登録料</span><span class="svc-pills"><span class="status-badge status-export mono">DEFIFEE</span></span></li>
+              <li><span>全額戻ってきた登録料</span><span class="svc-pills"><span class="status-badge status-skip">スキップ</span></span></li>
             </ul>
+            <p class="svc-why"><b>判断基準</b>報酬を配るコントラクトから届いた分だけを BONUS にします。rFLR は引き出すまで使えないので、WFLR に変えた時点の所得です。報酬の受取先が委任用アカウント（PDA）のときは、そのアドレスも自動で計算に加えます。</p>
             <button type="button" class="svc-go" data-go="lb-reward">区分けを見る ↓</button>
           </div>
           <div class="svc-card">
@@ -1319,6 +1332,7 @@
               <li><span>プールのトークン（FCPT）</span><span class="svc-pills"><span class="status-badge status-skip">スキップ</span></span></li>
               <li><span>プールの手数料分配</span><span class="svc-pills"><span class="status-badge status-export mono">BONUS</span></span></li>
             </ul>
+            <p class="svc-why"><b>判断基準</b>FXRP は XRP と同じコインとして扱うので、ミントと償還では損益が出ません。</p>
             <button type="button" class="svc-go" data-go="lb-fassets">区分けを見る ↓</button>
           </div>
           <div class="svc-card">
@@ -1343,9 +1357,35 @@
               <li><span>LP の差益</span><span class="svc-pills"><span class="status-badge status-export mono">BONUS</span></span></li>
               <li><span>LP の差損</span><span class="svc-pills"><span class="status-badge status-export mono">LOSS</span></span></li>
               <li><span>ICHI Vault の預け入れ・引き出し</span><span class="svc-pills"><span class="status-badge status-skip">差分計上</span></span></li>
-              <li><span>デリゲート報酬・V3 LP の報酬</span><span class="svc-pills"><span class="status-badge status-export mono">BONUS</span></span></li>
+              <li><span>デリゲート報酬・V3 LP の手数料</span><span class="svc-pills"><span class="status-badge status-export mono">BONUS</span></span></li>
             </ul>
+            <p class="svc-why"><b>判断基準</b>V3 の LP は、関数の名前ではなくイベントで分けます。流動性を減らした量が元本、それを超えて受け取った量が手数料（受け取った時に BONUS）です。</p>
             <button type="button" class="svc-go" data-go="lb-lp">区分けを見る ↓</button>
+          </div>
+          <div class="svc-card">
+            <div class="svc-name">SparkDEX Perps<small>先物</small></div>
+            <ul class="svc-rows">
+              <li><span>決済の利益</span><span class="svc-pills"><span class="status-badge status-export mono">MARGINGAIN</span></span></li>
+              <li><span>決済の損失・清算</span><span class="svc-pills"><span class="status-badge status-export mono">MARGINLOSS</span></span></li>
+              <li><span>建てた時の手数料</span><span class="svc-pills"><span class="status-badge status-export mono">MARGINLOSS</span></span></li>
+              <li><span>注文の実行手数料（FLR）</span><span class="svc-pills"><span class="status-badge status-export mono">DEFIFEE</span></span></li>
+              <li><span>証拠金の出し入れ</span><span class="svc-pills"><span class="status-badge status-skip">スキップ</span></span></li>
+              <li><span>流動性の提供・引き出し</span><span class="svc-pills"><span class="status-badge status-skip">差分計上</span></span></li>
+            </ul>
+            <p class="svc-why"><b>判断基準</b>決済で確定した損益だけを計上します。決済手数料と資金調達料は引いた後の額です。清算は、失った証拠金の全額が損失です。含み損益は計上しません。</p>
+            <button type="button" class="svc-go" data-go="lb-perps">区分けを見る ↓</button>
+          </div>
+          <div class="svc-card">
+            <div class="svc-name">Flamix<small>先物</small></div>
+            <ul class="svc-rows">
+              <li><span>決済の利益</span><span class="svc-pills"><span class="status-badge status-export mono">MARGINGAIN</span></span></li>
+              <li><span>決済の損失・清算</span><span class="svc-pills"><span class="status-badge status-export mono">MARGINLOSS</span></span></li>
+              <li><span>証拠金の出し入れ</span><span class="svc-pills"><span class="status-badge status-skip">スキップ</span></span></li>
+              <li><span>チップ（engine_chip）の入出金</span><span class="svc-pills"><span class="status-badge status-skip">スキップ</span></span></li>
+              <li><span>流動性の提供・引き出し</span><span class="svc-pills"><span class="status-badge status-skip">差分計上</span></span></li>
+            </ul>
+            <p class="svc-why"><b>判断基準</b>「戻った額 − 預けた証拠金」が損益です。チップは預けた資産と1対1なので、元の資産として扱います。</p>
+            <button type="button" class="svc-go" data-go="lb-perps">区分けを見る ↓</button>
           </div>
           <div class="svc-card">
             <div class="svc-name">BlazeSwap</div>
@@ -1365,6 +1405,18 @@
               <li><span>LP の預け入れ・引き出し</span><span class="svc-pills"><span class="status-badge status-skip">差分計上</span></span></li>
               <li><span>LP の差益</span><span class="svc-pills"><span class="status-badge status-export mono">BONUS</span></span></li>
               <li><span>LP の差損</span><span class="svc-pills"><span class="status-badge status-export mono">LOSS</span></span></li>
+              <li><span>V3 LP の手数料</span><span class="svc-pills"><span class="status-badge status-export mono">BONUS</span></span></li>
+            </ul>
+            <p class="svc-why"><b>判断基準</b>V3 の LP は、関数の名前ではなくイベントで分けます。流動性を減らした量が元本、それを超えて受け取った量が手数料（受け取った時に BONUS）です。</p>
+            <button type="button" class="svc-go" data-go="lb-lp">区分けを見る ↓</button>
+          </div>
+          <div class="svc-card">
+            <div class="svc-name">Nexapia・LineHub<small>V3 の LP</small></div>
+            <ul class="svc-rows">
+              <li><span>Swap</span><span class="svc-pills"><span class="status-badge status-export mono">SELL</span></span></li>
+              <li><span>LP の預け入れ・引き出し</span><span class="svc-pills"><span class="status-badge status-skip">差分計上</span></span></li>
+              <li><span>LP の手数料・差益</span><span class="svc-pills"><span class="status-badge status-export mono">BONUS</span></span></li>
+              <li><span>LP の差損</span><span class="svc-pills"><span class="status-badge status-export mono">LOSS</span></span></li>
             </ul>
             <button type="button" class="svc-go" data-go="lb-lp">区分けを見る ↓</button>
           </div>
@@ -1381,7 +1433,9 @@
               <li><span>LP トークンの預け入れ・戻り</span><span class="svc-pills"><span class="status-badge status-skip">スキップ</span></span></li>
               <li><span>LP 以外のトークンの預け入れ</span><span class="svc-pills"><span class="status-badge status-review">要確認</span></span></li>
               <li><span>ファームからの引き出し</span><span class="svc-pills"><span class="status-badge status-review">要確認</span></span></li>
+              <li><span>確認済みのファームで、預けた分の戻り</span><span class="svc-pills"><span class="status-badge status-skip">スキップ</span></span></li>
             </ul>
+            <p class="svc-why"><b>判断基準</b>確認済みのファーム・ロック先（Enosys、TheCellar、Raindex、Team Finance）は、預けた量までの戻りをスキップします。超えた分は報酬か交換か決められないので要確認です。</p>
             <button type="button" class="svc-go" data-go="lb-lp">区分けを見る ↓</button>
           </div>
         </div>
@@ -1397,27 +1451,31 @@
               <li><span>返済</span><span class="svc-pills"><span class="status-badge status-export mono">RETURN</span></span></li>
               <li><span>利息（借入額を超えて返した分）</span><span class="svc-pills"><span class="status-badge status-export mono">LOSS</span></span></li>
             </ul>
+            <p class="svc-why"><b>判断基準</b>kToken は預かり証なので、受け取っても交換にはしません。預けた FLR などを差分計上します。</p>
             <button type="button" class="svc-go" data-go="lb-lend">区分けを見る ↓</button>
           </div>
           <div class="svc-card">
-            <div class="svc-name">Mystic<small>Morpho</small></div>
+            <div class="svc-name">Morpho<small>Mystic など</small></div>
             <ul class="svc-rows">
               <li><span>貸し出し・引き出し</span><span class="svc-pills"><span class="status-badge status-skip">差分計上</span></span></li>
               <li><span>引き出しの超過分（差益）</span><span class="svc-pills"><span class="status-badge status-export mono">BONUS</span></span></li>
               <li><span>借入</span><span class="svc-pills"><span class="status-badge status-export mono">BORROW</span></span></li>
               <li><span>返済</span><span class="svc-pills"><span class="status-badge status-export mono">RETURN</span></span></li>
               <li><span>利息（借入額を超えて返した分）</span><span class="svc-pills"><span class="status-badge status-export mono">LOSS</span></span></li>
+              <li><span>まとめ操作の中の Swap</span><span class="svc-pills"><span class="status-badge status-export mono">SELL</span></span></li>
             </ul>
+            <p class="svc-why"><b>判断基準</b>レバレッジのように1つの取引で預け入れ・借入・交換をまとめて行うときは、イベントから1つずつに分けます。</p>
             <button type="button" class="svc-go" data-go="lb-lend">区分けを見る ↓</button>
           </div>
           <div class="svc-card">
-            <div class="svc-name">Upshift・MXRPY・More Markets</div>
+            <div class="svc-name">Vault<small>確認済みのもの</small></div>
             <ul class="svc-rows">
               <li><span>Vault の預け入れ・引き出し</span><span class="svc-pills"><span class="status-badge status-skip">差分計上</span></span></li>
               <li><span>増えた分（引き出し時）</span><span class="svc-pills"><span class="status-badge status-export mono">BONUS</span></span></li>
               <li><span>戻らなかった元本</span><span class="svc-pills"><span class="status-badge status-export mono">LOSS</span></span></li>
               <li><span>シェアトークンの受け取り・返却</span><span class="svc-pills"><span class="status-badge status-skip">スキップ</span></span></li>
             </ul>
+            <p class="svc-why"><b>判断基準</b>対象：Upshift、MXRPY、More Markets、Accumora、Bizantine、StratEx、Clearpool、Lodestar、Teralend、Spectra MetaVault。ここに無い Vault は要確認です。後日受け取る方式の Vault は、残りがまだ届くかもしれないので差損を自動では出しません。</p>
             <button type="button" class="svc-go" data-go="lb-lend">区分けを見る ↓</button>
           </div>
           <div class="svc-card">
@@ -1431,6 +1489,7 @@
               <li><span>清算で受け取った担保</span><span class="svc-pills"><span class="status-badge status-export mono">BONUS</span></span></li>
               <li><span>清算で使われた CDP</span><span class="svc-pills"><span class="status-badge status-export mono">LOSS</span></span></li>
             </ul>
+            <p class="svc-why"><b>判断基準</b>担保は種類（ブランチ）ごとに分けて管理します。清算された後に残った担保の受け取りは、清算で失った分と合わせて判断が要るので要確認です。</p>
             <button type="button" class="svc-go" data-go="lb-cdp">区分けを見る ↓</button>
           </div>
         </div>
@@ -1446,6 +1505,7 @@
               <li><span>アンステークの申請・取り消し</span><span class="svc-pills"><span class="status-badge status-skip">スキップ</span></span></li>
               <li><span>申請後の受け取り（sFLR → FLR）</span><span class="svc-pills"><span class="status-badge status-export mono">SELL</span></span></li>
             </ul>
+            <p class="svc-why"><b>判断基準</b>申請した時点では、受け取る FLR の量が決まっていません。待機後に受け取った時の量で Swap にします。</p>
             <button type="button" class="svc-go" data-go="lb-swap">区分けを見る ↓</button>
           </div>
           <div class="svc-card">
@@ -1457,14 +1517,17 @@
               <li><span>申請の手数料</span><span class="svc-pills"><span class="status-badge status-export mono">LOSS</span></span></li>
               <li><span>申請した FLR の受け取り</span><span class="svc-pills"><span class="status-badge status-skip">スキップ</span></span></li>
             </ul>
+            <p class="svc-why"><b>判断基準</b>申請した時点で、受け取る FLR の量が決まります。そのため申請の時に Swap、後日の受け取りは出力しません。</p>
             <button type="button" class="svc-go" data-go="lb-swap">区分けを見る ↓</button>
           </div>
           <div class="svc-card">
             <div class="svc-name">Firelight<small>stXRP</small></div>
             <ul class="svc-rows">
               <li><span>Stake（FXRP → stXRP）</span><span class="svc-pills"><span class="status-badge status-export mono">BUY</span></span></li>
-              <li><span>Unstake（stXRP → FXRP）</span><span class="svc-pills"><span class="status-badge status-export mono">SELL</span></span></li>
+              <li><span>アンステークの申請</span><span class="svc-pills"><span class="status-badge status-skip">スキップ</span></span></li>
+              <li><span>待機後の受け取り（stXRP → FXRP）</span><span class="svc-pills"><span class="status-badge status-export mono">SELL</span></span></li>
             </ul>
+            <p class="svc-why"><b>判断基準</b>待っている間に、補償の支払いで受取量が減ることがあります。そのため、ウォレットで受け取った時の量で Swap にします。申請した stXRP とは期間の番号で組にします。</p>
             <button type="button" class="svc-go" data-go="lb-swap">区分けを見る ↓</button>
           </div>
           <div class="svc-card">
@@ -1472,8 +1535,27 @@
             <ul class="svc-rows">
               <li><span>Stake（WETH → flrETH）</span><span class="svc-pills"><span class="status-badge status-export mono">BUY</span></span></li>
               <li><span>Unstake（flrETH → WETH）</span><span class="svc-pills"><span class="status-badge status-export mono">SELL</span></span></li>
+              <li><span>flrETH ⇔ rflrETH</span><span class="svc-pills"><span class="status-badge status-export mono">REBRAND</span></span></li>
             </ul>
+            <p class="svc-why"><b>判断基準</b>flrETH と rflrETH は同じ持ち分の形を変えるだけなので、損益を出さず、取得原価を引き継ぎます。</p>
             <button type="button" class="svc-go" data-go="lb-swap">区分けを見る ↓</button>
+          </div>
+          <div class="svc-card">
+            <div class="svc-name">そのほかの LST<small>cKOBAN・hpFLR・xBOOST・Cyclo</small></div>
+            <ul class="svc-rows">
+              <li><span>発行・償還</span><span class="svc-pills"><span class="status-badge status-export mono">BUY</span><span class="status-badge status-export mono">SELL</span></span></li>
+            </ul>
+            <p class="svc-why"><b>判断基準</b>持っているだけで比率が増える、または価格が別に動くトークンなので、別のコインとの Swap にします。Cyclo は税務上の扱いが定まっていません。</p>
+            <button type="button" class="svc-go" data-go="lb-swap">区分けを見る ↓</button>
+          </div>
+          <div class="svc-card">
+            <div class="svc-name">包みトークン<small>WFLR・sw-sFLR・wBANK</small></div>
+            <ul class="svc-rows">
+              <li><span>包む・戻す</span><span class="svc-pills"><span class="status-badge status-skip">スキップ</span></span></li>
+              <li><span>wBANK の手数料（1%）</span><span class="svc-pills"><span class="status-badge status-export mono">LOSS</span></span></li>
+            </ul>
+            <p class="svc-why"><b>判断基準</b>中身と1対1で交換できるので、同じコインとして扱います。</p>
+            <button type="button" class="svc-go" data-go="lb-basic">区分けを見る ↓</button>
           </div>
         </div>
 
@@ -1521,12 +1603,25 @@
             <button type="button" class="svc-go" data-go="lb-other">区分けを見る ↓</button>
           </div>
           <div class="svc-card">
+            <div class="svc-name">FlareBank<small>BANK</small></div>
+            <ul class="svc-rows">
+              <li><span>BANK の購入</span><span class="svc-pills"><span class="status-badge status-export mono">BUY</span></span></li>
+              <li><span>BANK の売却</span><span class="svc-pills"><span class="status-badge status-export mono">SELL</span></span></li>
+              <li><span>売却代金の受け取り</span><span class="svc-pills"><span class="status-badge status-skip">スキップ</span></span></li>
+              <li><span>配当（WFLR）</span><span class="svc-pills"><span class="status-badge status-export mono">BONUS</span></span></li>
+            </ul>
+            <p class="svc-why"><b>判断基準</b>売却は、代金が決まる売却の時点で計上します。後で引き出した WFLR のうち、売却代金を超えた分が配当です。</p>
+            <button type="button" class="svc-go" data-go="lb-other">区分けを見る ↓</button>
+          </div>
+          <div class="svc-card">
             <div class="svc-name">Spectra<small>PT</small></div>
             <ul class="svc-rows">
               <li><span>固定利回りの預け入れ・引き出し</span><span class="svc-pills"><span class="status-badge status-skip">差分計上</span></span></li>
               <li><span>原資産 → IBT の変換</span><span class="svc-pills"><span class="status-badge status-export mono">SELL</span></span></li>
               <li><span>PT の受け取り・返却</span><span class="svc-pills"><span class="status-badge status-skip">スキップ</span></span></li>
+              <li><span>YT・SPT の売買</span><span class="svc-pills"><span class="status-badge status-review">要確認</span></span></li>
             </ul>
+            <p class="svc-why"><b>判断基準</b>YT（利回りだけの権利）は税務上の扱いが定まっていないので、自動では決めません。</p>
             <button type="button" class="svc-go" data-go="lb-lend">区分けを見る ↓</button>
           </div>
           <div class="svc-card">
@@ -1545,11 +1640,13 @@
             <tbody>
               <tr><td>Swap</td><td>SELL（渡したコイン → 受け取ったコイン）</td><td>コイン同士の交換は、売却として損益が出ます。クリプタクトに価格の無いコイン（カスタムコインや sFLR など）を受け取る交換は、受け取ったコインの BUY（支払いは渡したコイン）と書きます。意味は同じ交換です。</td></tr>
               <tr><td>Wrap / Unwrap（FLR ⇔ WFLR）</td><td>出力しない</td><td>同じコインとして扱います。</td></tr>
-              <tr><td>リキッドステーキング（sFLR・stFLR・stXRP・flrETH）</td><td>BUY / SELL（Swap）</td><td>別のコインへの交換として扱います。ステークは受け取った LST の BUY、アンステークは渡した LST の SELL です。申請してから後日受け取るアンステークは、受取量が決まる時点で Swap にします（stFLR は申請時、sFLR は Unlock 後の受け取り時）。即時アンステークの手数料は受取量に含まれるので、別の行にはしません。</td></tr>
+              <tr><td>リキッドステーキング（sFLR・stFLR・stXRP・flrETH）</td><td>BUY / SELL（Swap）</td><td>別のコインへの交換として扱います。ステークは受け取った LST の BUY、アンステークは渡した LST の SELL です。申請してから後日受け取るアンステークは、受取量が決まる時点で Swap にします（stFLR は申請時、sFLR と stXRP は待機後の受け取り時）。即時アンステークの手数料は受取量に含まれるので、別の行にはしません。</td></tr>
               <tr><td>報酬（FTSO デリゲート、FlareDrop、各 dApp の報酬請求）</td><td>BONUS</td><td>受け取った時点の時価で所得になります。rFLR は WFLR に変換した時点で BONUS。自動クレーム（エグゼキューターが代わりに請求）も、届いた WFLR を BONUS にします。</td></tr>
-              <tr><td>自動クレームの設定（エグゼキューターの登録料）</td><td>DEFIFEE</td><td>登録のときに払う FLR は戻らないので経費です。</td></tr>
+              <tr><td>自動クレームの設定（エグゼキューターの登録料）</td><td>DEFIFEE</td><td>登録のときに払う FLR は経費です。同じ取引の中で戻ってきた分は差し引きます。</td></tr>
               <tr><td>LP・レンディング・Vault への預け入れ</td><td>差分計上（下で説明）</td><td>預けただけでは損益は出ません。</td></tr>
               <tr><td>借入</td><td>BORROW / RETURN</td><td>借入額を超えて返した分は利息として LOSS。</td></tr>
+              <tr><td>先物（SparkDEX Perps・Flamix）</td><td>MARGINGAIN / MARGINLOSS</td><td>決済・清算で確定した損益だけを計上します。証拠金の出し入れと含み損益は出しません。</td></tr>
+              <tr><td>知らないコントラクトとの取引</td><td>要確認</td><td>受け取っただけの取引を報酬と決めつけません。両方向にコインが動いた取引は Swap にしますが、受け取ったものが預かり証に見えるときは要確認です。</td></tr>
               <tr><td>外部アドレスとの送受金</td><td>要確認</td><td>自分の別ウォレットなら送金（出力しない）、それ以外なら売買や受け取りとして種類を選びます。</td></tr>
               <tr><td>ブリッジ</td><td>手数料は SENDFEE、本体は要確認</td><td>送り先が自分なら、本体は出力不要です。送った分がそのまま自分のアドレスに戻ってきた往復（例：USDT を Arbitrum 経由で USDT0 にして戻す）は自動で見つけて、同じトークンなら出力せず減った分だけ手数料、別のトークンなら Swap として出します。</td></tr>
               <tr><td>ガス代</td><td>行の手数料（FLR）</td><td>出力する行の手数料として付けます。</td></tr>
@@ -1570,7 +1667,7 @@
             <tbody>
               <tr><td>V2 の LP（BlazeSwap・Enosys V2 など）</td><td>受け取った LP トークンが0に戻ったとき</td></tr>
               <tr><td>V3 の LP（SparkDEX・Enosys V3 など）</td><td>ポジション（NFT）ごとに元本を管理し、そのポジションの流動性が0になったとき</td></tr>
-              <tr><td>レンディング・Vault</td><td>預けた証明のトークン（kToken・シェアなど）が0に戻ったとき</td></tr>
+              <tr><td>レンディング・Vault</td><td>預けた証明のトークン（kToken・シェアなど）が0に戻ったとき。申請してから後日受け取る方式（Upshift など）は、残りが後で届くかもしれないので自動では確定しません</td></tr>
             </tbody>
           </table>
         </div>
@@ -1626,6 +1723,7 @@
             <tr><td>【Transfer】Send {トークン}</td><td>SELL・要確認</td><td>外部への送付。自分宛てなら送金（出力しない）</td></tr>
             <tr><td>【Transfer】Self Transfer {トークン}</td><td>スキップ</td><td>同じアドレスへの送付</td></tr>
             <tr><td>【Wrap】Wrap FLR / Unwrap WFLR</td><td>スキップ</td><td>FLR ⇔ WFLR。同じコインとして扱う</td></tr>
+            <tr><td>【Wrap】sw-sFLR → sFLR など</td><td>スキップ</td><td>中身と1対1の包みトークン</td></tr>
             <tr><td>【GasFee】Approve Token / Smart Contract / TWAP Order Setup</td><td>スキップ</td><td>資産が動かない操作（承認など）。ガス代のみ</td></tr>
             <tr><td>【Failed】Transaction Failed (gas only)</td><td>スキップ</td><td>失敗した取引。ガス代のみ</td></tr>
             <tr><td>【Delegate】Delegate to FTSO</td><td>スキップ</td><td>FTSO へのデリゲート設定</td></tr>
@@ -1644,8 +1742,9 @@
             <tr><td>【rFLR】Convert to WFLR</td><td>BONUS・出力</td><td>rFLR を WFLR に変換した時点で所得</td></tr>
             <tr><td>【Delegate】rFLR Withdraw</td><td>スキップ</td><td>変換で使った rFLR の焼却</td></tr>
             <tr><td>【{DEX}】Claim Delegate Rewards</td><td>BONUS・出力</td><td>LP などで受け取るデリゲート報酬（BlazeSwap・SparkDEX）</td></tr>
-            <tr><td>【{DEX}】Claim LP Rewards</td><td>BONUS・出力</td><td>V3 LP の報酬</td></tr>
-            <tr><td>【{コントラクト名}】{claim系} {トークン}</td><td>BONUS・出力</td><td>各サービスの報酬請求（コントラクト名で表示）</td></tr>
+            <tr><td>【{DEX}】Claim LP Rewards</td><td>BONUS・出力</td><td>V3 LP の手数料（元本を超えて受け取った分）</td></tr>
+            <tr><td>【{コントラクト名}】{claim系} {トークン}</td><td>BONUS・出力</td><td>各サービスの報酬請求（claim など、報酬だと分かる関数のとき。コントラクト名で表示）</td></tr>
+            <tr><td>【{コントラクト名}】{関数} {トークン}（受け取りだけの取引…）</td><td>BUY・要確認</td><td>知らないコントラクトから受け取っただけの取引。報酬なら BONUS、借入・返金・預けた分の戻りなら別の扱い</td></tr>
             <tr><td>【Rewards】Claim FLR</td><td>BONUS・出力</td><td>自分が実行したクレームで届いた FLR</td></tr>
             <tr><td>【Transfer】Receive FLR（他者の取引の中で届いた分）</td><td>BUY・要確認</td><td>他の人が実行した取引で届いた FLR。報酬・売却代金・送金のどれかをツールでは決められないので要確認（報酬コントラクトからの自動クレームは【Delegate】などで BONUS）</td></tr>
             <tr><td>【Farm】withdraw {トークン}</td><td>BUY・要確認</td><td>ファームなどから引き出しただけの受け取り。預けていた分の戻りなら出力不要、報酬なら BONUS に変更</td></tr>
@@ -1671,9 +1770,11 @@
             <tr><td>【stFLR Staking】Unstake stFLR（申請時に受取量が確定…）</td><td>SELL・出力</td><td>遅延アンステークの申請時に Swap</td></tr>
             <tr><td>【stFLR Staking】Claim Unstaked WFLR</td><td>スキップ</td><td>申請時に計上済みの受け取り</td></tr>
             <tr><td>【stXRP Staking】Stake stXRP</td><td>BUY・出力</td><td>FXRP → stXRP の交換（stXRP の BUY。CSV では XRP で支払い）</td></tr>
-            <tr><td>【stXRP Staking】Unstake stXRP</td><td>SELL・出力</td><td>stXRP → FXRP の交換</td></tr>
+            <tr><td>【stXRP Staking】Request Unstake stXRP</td><td>スキップ</td><td>アンステークの申請（受け取り時に Swap）</td></tr>
+            <tr><td>【stXRP Staking】Unstake stXRP（待機後の受け取り）</td><td>SELL・出力</td><td>受け取った FXRP との Swap</td></tr>
             <tr><td>【flrETH Staking】Stake flrETH</td><td>BUY・出力</td><td>WETH → flrETH の交換（flrETH の BUY。CSV では ETH で支払い）</td></tr>
             <tr><td>【flrETH Staking】Unstake flrETH</td><td>SELL・出力</td><td>flrETH → WETH の交換</td></tr>
+            <tr><td>【Dinero】flrETH ⇔ rflrETH の形の変換</td><td>REBRAND・出力</td><td>取得原価を引き継ぐだけで、損益は出ない</td></tr>
             <tr><td>【SparkDEX】【BlazeSwap】Swap FLR to sFLR など</td><td>BUY / SELL・出力</td><td>DEX で LST を売買した場合。ステーキングではなく通常の Swap と表示（扱いは同じ交換。LST を買う向きは BUY、売る向きは SELL）</td></tr>
             <tr><td>【stFLR Staking】Unstake Fee</td><td>LOSS・出力</td><td>stFLR のアンステーク申請の手数料。即時アンステークの手数料は Swap の交換比率に含まれるので、別の行にはしない</td></tr>
           </tbody>
@@ -1694,19 +1795,37 @@
           </tbody>
         </table></div>
 
-        <h3 id="lb-lend">【Kinetic】【Mystic】【Upshift】ほか レンディング・Vault</h3>
+        <h3 id="lb-lend">【Kinetic】【Morpho】【Upshift】ほか レンディング・Vault</h3>
         <div class="table-wrapper"><table>
           <thead><tr><th>区分け</th><th>CSV</th><th>意味</th></tr></thead>
           <tbody>
-            <tr><td>【Kinetic / Mystic】Supply {トークン}</td><td>LEND・スキップ</td><td>貸し出し（預け入れ）</td></tr>
-            <tr><td>【Kinetic / Mystic】Withdraw {トークン}</td><td>RECOVER・スキップ（超過分は差益 BONUS）</td><td>引き出し</td></tr>
-            <tr><td>【Kinetic / Mystic】Borrow {トークン}</td><td>BORROW・出力</td><td>借入</td></tr>
-            <tr><td>【Kinetic / Mystic】Repay {トークン}</td><td>RETURN・出力（超過分は利息 LOSS）</td><td>返済。完済後の利息だけの返済は LOSS</td></tr>
-            <tr><td>【Upshift / MXRPY / More Markets】Deposit / Withdraw {トークン}</td><td>LEND / RECOVER・スキップ</td><td>Vault への預け入れ・引き出し（差分計上）</td></tr>
-            <tr><td>【Upshift / MXRPY / More Markets】Receive / Return Vault Share</td><td>スキップ</td><td>Vault のシェアトークンの受け取り・返却</td></tr>
+            <tr><td>【Kinetic / Morpho】Supply {トークン}</td><td>LEND・スキップ</td><td>貸し出し（預け入れ）</td></tr>
+            <tr><td>【Kinetic / Morpho】Withdraw {トークン}</td><td>RECOVER・スキップ（超過分は差益 BONUS）</td><td>引き出し</td></tr>
+            <tr><td>【Kinetic / Morpho】Borrow {トークン}</td><td>BORROW・出力</td><td>借入</td></tr>
+            <tr><td>【Kinetic / Morpho】Repay {トークン}</td><td>RETURN・出力（超過分は利息 LOSS）</td><td>返済。完済後の利息だけの返済は LOSS</td></tr>
+            <tr><td>【Upshift など確認済みの Vault】Deposit / Withdraw {トークン}</td><td>LEND / RECOVER・スキップ</td><td>Vault への預け入れ・引き出し（差分計上）</td></tr>
+            <tr><td>【Upshift など確認済みの Vault】Receive / Return Vault Share</td><td>スキップ</td><td>Vault のシェアトークンの受け取り・返却</td></tr>
             <tr><td>【Spectra】Deposit (Fixed Yield) / Withdraw</td><td>LEND / RECOVER・スキップ</td><td>固定利回りへの預け入れ・引き出し</td></tr>
             <tr><td>【Spectra】{原資産} → {IBT} 変換</td><td>SELL・出力</td><td>PT 購入時の変換</td></tr>
             <tr><td>【Spectra】Receive / Redeem/Sell PT</td><td>スキップ</td><td>PT の受け取り・返却</td></tr>
+            <tr><td>【Spectra】YT-…・SPT-…</td><td>BUY / SELL・要確認</td><td>YT・SPT の売買</td></tr>
+            <tr><td>…（預かり証の発行・返却かもしれません）</td><td>BUY / SELL・要確認</td><td>確認していない Vault などへの預け入れに見える取引</td></tr>
+          </tbody>
+        </table></div>
+
+        <h3 id="lb-perps">【SparkDEX Perps】【Flamix】 先物</h3>
+        <div class="table-wrapper"><table>
+          <thead><tr><th>区分け</th><th>CSV</th><th>意味</th></tr></thead>
+          <tbody>
+            <tr><td>【SparkDEX Perps】決済損益</td><td>MARGINGAIN / MARGINLOSS・出力</td><td>手数料・資金調達料を引いた後の損益</td></tr>
+            <tr><td>【SparkDEX Perps】建てた時の手数料</td><td>MARGINLOSS・出力</td><td>ポジションを建てた時に確定する手数料</td></tr>
+            <tr><td>【SparkDEX Perps】清算</td><td>MARGINLOSS・出力</td><td>失った証拠金の全額</td></tr>
+            <tr><td>【SparkDEX Perps】注文の実行手数料</td><td>DEFIFEE・出力</td><td>注文を代わりに実行してもらう手数料（FLR）。返ってきた分は出さない</td></tr>
+            <tr><td>【SparkDEX Perps】証拠金の預け入れ・払い出し</td><td>スキップ</td><td>損益は決済の行で計上</td></tr>
+            <tr><td>【SparkDEX Perps】Deposit / Withdraw LP</td><td>LEND / RECOVER・スキップ</td><td>流動性の提供（差分計上）</td></tr>
+            <tr><td>【Flamix】決済損益</td><td>MARGINGAIN / MARGINLOSS・出力</td><td>戻った額 − 預けた証拠金。証拠金の記録が見つからないときは要確認</td></tr>
+            <tr><td>【Flamix】チップ・証拠金の出し入れ</td><td>スキップ</td><td>チップは預けた資産と同じもの</td></tr>
+            <tr><td>【Flamix】Deposit / Withdraw LP</td><td>LEND / RECOVER・スキップ</td><td>流動性の提供（差分計上）</td></tr>
           </tbody>
         </table></div>
 
@@ -1751,7 +1870,7 @@
           </tbody>
         </table></div>
 
-        <h3 id="lb-other">【SPRK Staking】【Kii】【DaoFlare】 その他のトークン</h3>
+        <h3 id="lb-other">【SPRK Staking】【Kii】【FlareBank】【DaoFlare】 その他のトークン</h3>
         <div class="table-wrapper"><table>
           <thead><tr><th>区分け</th><th>CSV</th><th>意味</th></tr></thead>
           <tbody>
@@ -1760,6 +1879,9 @@
             <tr><td>【SPRK Staking】Instant Fee</td><td>LOSS・出力</td><td>xSPRK を早期に戻したときのペナルティ</td></tr>
             <tr><td>【Kii】Stake JOULE → KII、Redeem request、Cancel redeem</td><td>スキップ</td><td>KII は JOULE と同じコインとして扱う</td></tr>
             <tr><td>【Kii】Staking Rewards</td><td>BONUS・出力</td><td>KII の報酬（JOULE として出力）</td></tr>
+            <tr><td>【FlareBank】Swap FLR to BANK / Swap BANK to WFLR</td><td>SELL・出力</td><td>BANK の売買（売却は売った時点）</td></tr>
+            <tr><td>【FlareBank】配当 WFLR</td><td>BONUS・出力</td><td>売却代金を超えて受け取った WFLR</td></tr>
+            <tr><td>【FlareBank】包み直しの手数料 BANK</td><td>LOSS・出力</td><td>BANK ⇔ wBANK の手数料（1%）</td></tr>
             <tr><td>【DaoFlare】DFLR を焼却</td><td>スキップ</td><td>報酬の受け取りに使う DFLR の焼却</td></tr>
             <tr><td>【DaoFlare】Claim HLN</td><td>BONUS・出力</td><td>毎月の HLN 報酬</td></tr>
           </tbody>
@@ -1845,7 +1967,9 @@
       "CASH": "CASH (現金調整)",
       "TIP": "TIP (チップ)",
       "EXPENSE": "EXPENSE (費用)",
-      "DEFIFEE": "DEFIFEE (DeFi手数料)"
+      "DEFIFEE": "DEFIFEE (DeFi手数料)",
+      "MARGINGAIN": "MARGINGAIN (証拠金取引の利益)",
+      "MARGINLOSS": "MARGINLOSS (証拠金取引の損失)"
     };
 
     // ===== 計算エンジン (Web Worker の中で動く Pyodide = ブラウザ上の Python) =====
@@ -2375,7 +2499,7 @@
       const s = Number(n.toPrecision(15)).toString();
       return /e/.test(s) ? n.toFixed(20).replace(/0+$/, '').replace(/\.$/, '') : s;
     }
-    const PRICE_NEEDED = new Set(['BUY', 'SELL', 'BONUS', 'LOSS']);
+    const PRICE_NEEDED = new Set(['BUY', 'SELL', 'BONUS', 'LOSS', 'MARGINGAIN', 'MARGINLOSS']);
     // 出力する行の配列 (フィールドはCSVの列) と、円価格が足りない行があるか
     // クリプタクトは、手数料の通貨が主軸通貨 (Base) でも決済通貨 (Counter) でもない行を弾く
     // (例: BONUS USER-CDP に FeeCcy=FLR。手数料が0でも「無効な値」になる)。

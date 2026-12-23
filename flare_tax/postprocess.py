@@ -12,6 +12,7 @@ from collections import defaultdict
 from datetime import datetime, timezone
 from decimal import Decimal
 
+from . import dapps
 from .helpers import JST, ZERO_ADDRESS, format_decimal, ratio_str, wei_to_flr
 from .protocols import (
     DAOFLARE_CLAIM, KII_CONTRACT, KNOWN_SELECTORS, LST_MAP, PROTOCOL_HANDLERS, REBRANDS, ROUTER_TO_DEX, SAME_TOKEN,
@@ -86,11 +87,15 @@ def _is_lp_token(symbol: str) -> bool:
 
 
 def _handle_reward_pattern(group_rows, sends, receives, ctx) -> None:
-    """受取のみのグループ → 報酬とみなす。"""
+    """
+    受取のみのグループ。報酬の関数を自分で呼んだ取引だけを報酬 (BONUS) とみなす。
+    借入・返金・担保や元本の戻りも「受け取るだけ」に見えるので、それ以外は要確認のまま残す。
+    """
     method = ctx["method"]
     dex_name = ctx["dex_name"]
     m_name = method.split("(")[0]
     has_lp = any(_is_lp_token(r["base"]) for r in receives)
+    rewarding = _is_reward_call(ctx)
     for r in receives:
         if (r["comment"].startswith("[Transfer]") and not _is_lp_token(r["base"]) and r["base"] != "xSPRK"
                 and (m_name in SALE_METHODS or (m_name in PRINCIPAL_RETURN_METHODS and not has_lp))):
@@ -109,6 +114,8 @@ def _handle_reward_pattern(group_rows, sends, receives, ctx) -> None:
         elif r["base"] == "xSPRK":
             r["status"] = "skip"
             r["comment"] = "[SPRK Staking] xSPRK Return"
+        elif not rewarding:
+            _receive_only_review(r, ctx)
         else:
             if r["status"] == "skip" and r["base"] in ("WFLR", "rFLR"):
                 pass
@@ -126,12 +133,29 @@ def _handle_reward_pattern(group_rows, sends, receives, ctx) -> None:
                     r["comment"] = "[SPRK Staking] Claim SPRK"
                 elif r["base"] == "KII":
                     r["comment"] = "[Kii] Staking Rewards（JOULEとして出力）"
-                elif (r["comment"].startswith("[Transfer]") and ctx.get("tx_info")
-                        and any(m in method for m in CLAIM_METHODS)):
+                elif r["comment"].startswith(("[Transfer]", "[Bridge/Mint]")) and ctx.get("tx_info"):
                     _label_claim([r], method, ctx["tx_info"])
 
 
-CLAIM_METHODS = ("claim", "Claim", "withdrawFees", "harvest", "getReward")
+def _is_reward_call(ctx) -> bool:
+    """自分が呼んだ、報酬の受け取りと言い切れる関数か。"""
+    if not ctx["own"]:
+        return False
+    if dapps.is_reward_method(ctx["method"]):
+        return True
+    # LP の委任報酬 (BlazeSwap) や LP ステーキングの報酬 (Staker) は multicall の中で受け取る
+    return "multicall" in ctx["method"] and (ctx["dex_name"] == "BlazeSwap" or "Staker" in ctx["to_name"])
+
+
+def _receive_only_review(r, ctx) -> None:
+    """受け取っただけで、報酬とは言い切れない行 → 要確認。"""
+    if r["status"] != "review" or not r["comment"].startswith(("[Transfer]", "[Bridge/Mint]")) or not ctx["own"]:
+        return
+    name = ctx["to_name"] if ctx["to_name"] and not ctx["to_name"].endswith("Proxy") else "Contract"
+    m = ctx["method"].split("(")[0]
+    r["comment"] = f"[{name}] {m} {r['base']}（受け取りだけの取引。報酬なら BONUS、借入・返金・預けた分の戻りなら別の扱い）"
+
+
 # 預けていたトークンがそのまま戻る呼び出し (単体ステーキングの解除など)。受け取りを報酬と決めつけない
 PRINCIPAL_RETURN_METHODS = {"withdraw", "withdrawAll", "unstake", "exit", "leave", "emergencyWithdraw"}
 # NFT マーケットなどで売った代金の受け取り
@@ -150,7 +174,7 @@ def _label_claim(receives, method, tx_info) -> None:
     name = CLAIM_NAMES.get(name, name)
     m = method.split("(")[0]
     for r in receives:
-        if r["status"] == "skip" or not r["comment"].startswith("[Transfer]"):
+        if r["status"] == "skip" or not r["comment"].startswith(("[Transfer]", "[Bridge/Mint]", "[Contract]")):
             continue
         r["action"] = "BONUS"
         r["status"] = "export"
@@ -203,6 +227,16 @@ def _handle_one_to_one(group_rows, sends, receives, ctx) -> None:
         r_row["comment"] = "[DaoFlare] Claim HLN（毎月の報酬）"
         return
 
+    # 包み直し (sFLR ⇔ sw-sFLR など。中身のトークンに読み替え済み) → 差し引きゼロならスキップ
+    if (s_row.get("_wrapped") or r_row.get("_wrapped")) and s_row["base"] == r_row["base"]:
+        if abs(Decimal(s_row["volume"]) - Decimal(r_row["volume"])) <= Decimal("0.000001"):
+            s_row["action"] = "SENDFEE"
+            s_row["status"] = "skip"
+            s_row["comment"] = (f"[Wrap] {s_row.get('_wrapped') or s_row['base']} → {r_row.get('_wrapped') or r_row['base']}"
+                                "（中身は同じトークン）")
+            r_row["_delete"] = True
+        return
+
     # 同一トークンとして扱う変換 (JOULE→KII) → スキップ
     same = SAME_TOKEN.get((s_row["base"], r_row["base"]))
     if same:
@@ -210,6 +244,17 @@ def _handle_one_to_one(group_rows, sends, receives, ctx) -> None:
         s_row["status"] = "skip"
         s_row["comment"] = same
         r_row["_delete"] = True
+        return
+
+    # 同じトークンを渡して、同じトークンが戻った (LP へのまとめ預け入れの端数戻りなど) → 交換ではない。差し引いた分だけを要確認に
+    if s_row["base"] == r_row["base"] and s_row.get("_tok") == r_row.get("_tok"):
+        diff = Decimal(s_row["volume"]) - Decimal(r_row["volume"])
+        keep, drop = (s_row, r_row) if diff >= 0 else (r_row, s_row)
+        drop["_delete"] = True
+        keep["volume"] = format_decimal(abs(diff))
+        keep["comment"] = (f"[{dex_name or 'Contract'}] {keep['base']} の{'支払い' if diff >= 0 else '受け取り'}"
+                           "（同じトークンの戻りを差し引き済み。LP などへの預け入れなら出力不要）")
+        keep["action"], keep["status"] = ("SELL", "review") if diff > 0 else ("BUY", "review") if diff < 0 else ("SENDFEE", "skip")
         return
 
     # 1:1 のトークン変換 → REBRAND (取得原価をそのまま引き継ぐ。損益なし)
@@ -301,6 +346,10 @@ def _handle_one_to_one(group_rows, sends, receives, ctx) -> None:
         # Swap
         if s_row["base"] in ("rFLR", "WFLR") and r_row["base"] in ("WFLR", "rFLR"):
             pass
+        elif _looks_like_share(s_row, r_row, ctx):
+            for r in (s_row, r_row):
+                r["comment"] = (f"{r['comment'].split('（')[0]}（預かり証の発行・返却かもしれません。預け入れなら出力不要、"
+                                "別のトークンへの交換なら Swap）")
         else:
             try:
                 s_vol = Decimal(s_row["volume"])
@@ -312,6 +361,20 @@ def _handle_one_to_one(group_rows, sends, receives, ctx) -> None:
                     r_row["_delete"] = True
             except Exception:
                 pass
+
+
+def _looks_like_share(s_row, r_row, ctx) -> bool:
+    """
+    受け取ったトークンがその場で発行された / 送ったトークンがその場で焼却された = 預かり証 (Vault のシェア) かもしれない。
+    中身を確かめていないトークンは、Swap とも預け入れとも決めずに要確認にする。
+    """
+    if ctx["dex_name"]:
+        return False
+    for r in (s_row, r_row):
+        if r.get("counterparty") == ZERO_ADDRESS and r["status"] == "review":
+            if (r.get("_tok") or ("", ""))[1] not in dapps.SWAP_MINTS and r["base"] not in LST_MAP:
+                return True
+    return False
 
 
 def _handle_lp_complex(group_rows, sends, receives, ctx) -> None:
@@ -394,6 +457,8 @@ def _simplify_plain_moves(group_rows) -> None:
     """
     ins, outs = _plain_moves(group_rows, "BUY"), _plain_moves(group_rows, "SELL")
     for tok in set(ins) & set(outs):
+        if any(r.get("_wrapped") for r in ins[tok] + outs[tok]):
+            continue  # 包み直し (sFLR ⇔ sw-sFLR など) は _handle_one_to_one で扱う
         if sum(Decimal(r["volume"]) for r in ins[tok]) != sum(Decimal(r["volume"]) for r in outs[tok]):
             continue
         for r in ins[tok] + outs[tok]:
@@ -418,8 +483,13 @@ def _simplify_plain_moves(group_rows) -> None:
 # グループ後処理の本体
 # ---------------------------------------------------------------------------
 
-def post_process_defi_groups(rows: list, flr_txs_by_hash: dict = None) -> list:
-    """Group transactions by tx_hash and classify DeFi patterns."""
+def post_process_defi_groups(rows: list, flr_txs_by_hash: dict = None, shared: dict = None) -> list:
+    """
+    Group transactions by tx_hash and classify DeFi patterns.
+    shared: イベントを使う判定 (dapps.py) に渡すもの。キーは pipeline.classify_wallet を参照。
+    """
+    shared = shared or {"wallet": "", "events": {}, "tokens": {}, "native": {}, "native_done": set(),
+                        "prep": dapps.prepare([], {}, "")}
     # KII の解除申請 (KII をコントラクトに預ける) とその取り消し (戻ってくる) は損益なし
     for r in rows:
         if r.get("base") == "KII" and r.get("counterparty") == KII_CONTRACT:
@@ -462,12 +532,18 @@ def post_process_defi_groups(rows: list, flr_txs_by_hash: dict = None) -> list:
             "dex_name": dex_name,
             "new_rows": new_rows,
             "tx_info": tx_info,
+            "hash": tx_hash,
+            "own": bool(tx_info) and ((tx_info.get("from") or {}).get("hash") or "").lower() == shared["wallet"]
+                   and tx_info.get("status") == "ok",
+            "ev": shared["events"].get(tx_hash.lower()) or {},
+            "native": shared["native"].get(tx_hash, Decimal(0)),
+            **{k: shared[k] for k in ("wallet", "tokens", "prep", "native_done")},
         }
 
         # 1. プロトコルレジストリ (最初にマッチしたものだけ実行)
         #    ※1行グループにも適用する (reserveCollateral等の単独手数料tx)
         matched = False
-        for matcher, handler in PROTOCOL_HANDLERS:
+        for matcher, handler in dapps.HANDLERS + PROTOCOL_HANDLERS:
             if matcher(group_rows, sends, receives, ctx):
                 handler(group_rows, sends, receives, ctx)
                 matched = True
@@ -482,14 +558,10 @@ def post_process_defi_groups(rows: list, flr_txs_by_hash: dict = None) -> list:
         if len(group_rows) <= 1:
             # DEXルーターの claim/multicall で報酬を1件だけ受け取った (同じトークンの転送は合算済み)。
             # 例: BlazeSwap の multicall で LP の委任報酬 (WFLR) を受け取る
-            if (not matched and receives and not sends and ctx["dex_name"]
-                    and ("claim" in method or "multicall" in method)):
-                _handle_reward_pattern(group_rows, sends, receives, ctx)
-            # 自分が実行した claim 系の呼び出しで受け取っただけ → 報酬。相手はコントラクトなので
+            # 自分が実行した claim 系の呼び出しで受け取っただけの分も報酬。相手はコントラクトなので
             # 「[Transfer]」(アドレス帳の登録対象) にしない
-            elif (not matched and receives and not sends and tx_info
-                    and any(m in method for m in CLAIM_METHODS)):
-                _label_claim(receives, method, tx_info)
+            if not matched and receives and not sends and _is_reward_call(ctx):
+                _handle_reward_pattern(group_rows, sends, receives, ctx)
             if len(all_group_rows) > 1:
                 _consolidate_gas_fee(all_group_rows, [n for n in new_rows if n["tx_hash"] == tx_hash])
             continue
@@ -577,9 +649,20 @@ def post_process_lp_differential(rows: list, positions_out: list = None) -> list
     pools: dict = {}
     new_rows = []
 
-    # tx単位で時系列に処理する
+    # 1つの取引で複数の台帳 (V3 の別ポジション、担保と借入など) が動くことがあるので、台帳ごとに分ける。
+    # _pool の無い行は、その取引に台帳が1つしかなければそこに含める
+    groups = []
     for tx_hash in sorted(tagged, key=lambda h: min(r["timestamp"] for r in tagged[h])):
-        group = tagged[tx_hash]
+        by_pool = defaultdict(list)
+        for r in tagged[tx_hash]:
+            by_pool[r.get("_pool")].append(r)
+        if len(by_pool) == 2 and None in by_pool:
+            groups.append(tagged[tx_hash])
+        else:
+            groups.extend(by_pool.values())
+
+    # tx単位で時系列に処理する
+    for group in groups:
         pool = _pool_key(group)
         st = pools.setdefault(pool, {
             "principal": defaultdict(Decimal), "lp": Decimal(0), "lp_peak": Decimal(0),
@@ -621,7 +704,18 @@ def post_process_lp_differential(rows: list, positions_out: list = None) -> list
                 excess = vol - part
                 st["principal"][key] = principal - part
                 st["recovered"][key] += part
-                if excess > _DUST:
+                if excess > _DUST and r.get("_excess") == "review":
+                    # 預けた分を超えた理由が決められない場所 (ロック・注文の保管庫など) → 要確認
+                    over = r
+                    if part > _DUST:
+                        r["volume"] = format_decimal(part)
+                        over = dict(r)
+                        over["fee"] = "0"
+                        new_rows.append(over)
+                    over.pop("_lp", None)
+                    over.update(action="BUY", status="review", volume=format_decimal(excess),
+                                comment=r.get("_excess_comment") or f"{r['comment']}（預けた記録を超えています）")
+                elif excess > _DUST:
                     st["bonus"][key] += excess
                     if part > _DUST:
                         # 元本分はRECOVERのまま、超過分だけBONUSに分離
@@ -632,13 +726,13 @@ def post_process_lp_differential(rows: list, positions_out: list = None) -> list
                         bonus["status"] = "export"
                         bonus["volume"] = format_decimal(excess)
                         bonus["fee"] = "0"
-                        bonus["comment"] = f"{r['comment']} 差益"
+                        bonus["comment"] = r.get("_excess_comment") or f"{r['comment']} 差益"
                         new_rows.append(bonus)
                     else:
                         # 元本ゼロ (全額が差益)
                         r["action"] = "BONUS"
                         r["status"] = "export"
-                        r["comment"] = f"{r['comment']} 差益"
+                        r["comment"] = r.get("_excess_comment") or f"{r['comment']} 差益"
             elif role == "borrow":
                 st["borrowed"][_norm_token(r["base"])] += vol
             elif role == "return":
@@ -759,7 +853,8 @@ def _internal_flr_row(dt_jst, value, fee, comment, tx_hash, status="export", act
     }
 
 
-def merge_internal_transactions(rows: list, internal_txs: list, wallet: str, flr_txs_by_hash: dict = None) -> list:
+def merge_internal_transactions(rows: list, internal_txs: list, wallet: str, flr_txs_by_hash: dict = None,
+                                events: dict = None, native_done: set = None) -> list:
     """
     internal tx (コントラクトから届くネイティブFLR) を行にマージする。判定の順番:
       1. Unwrap の払い戻し・同じtx内で出ていくだけの通過 → 取り込まない
@@ -767,8 +862,9 @@ def merge_internal_transactions(rows: list, internal_txs: list, wallet: str, flr
       3. トークン → ネイティブFLR の Swap → 送ったトークンの行を Swap にする
       4. プロトコル操作の余り返金 → 送った量から差し引く
       5. 自分でFLRを払ったtx (ゲーム・NFTのミントなど) → 払った額以下なら返金、超えたら当選金としてBONUS
-      6. それ以外 → 自分の tx・報酬コントラクトからなら報酬 (出どころに合わせたラベル)。
-         他者の tx で届いた分は、報酬・売却代金・送金のどれか決められないので要確認
+      6. それ以外 → 自分で報酬の関数を呼んだ tx・報酬コントラクトからなら報酬 (出どころに合わせたラベル)。
+         それ以外の関数や他者の tx で届いた分は、報酬・売却代金・借入・送金のどれか決められないので要確認
+    native_done: dapps.py で FLR の受け取りまで処理済みの取引 (ここでは何もしない)
     delegatecall は残高の移動を伴わない (呼び出し元の値を引き継いで見えるだけ) ので数えない。
     """
     flr_txs_by_hash = flr_txs_by_hash or {}
@@ -797,7 +893,7 @@ def merge_internal_transactions(rows: list, internal_txs: list, wallet: str, flr
         if value == 0:
             continue
         # 1. Unwrap の払い戻し / 通過
-        if tx_hash in unwrap_txs or tx_hash in passthrough_txs:
+        if tx_hash in unwrap_txs or tx_hash in passthrough_txs or tx_hash in (native_done or ()):
             continue
 
         unix_ts = int(tx.get("timeStamp", "0"))
@@ -815,7 +911,7 @@ def merge_internal_transactions(rows: list, internal_txs: list, wallet: str, flr
         # ガス代だけの行があれば、このFLR受取の行に寄せる
         inherit_fee = "0"
         for r in tx_rows:
-            if r.get("action") == "DEFIFEE" and not r.get("_delete", False):
+            if r.get("action") == "DEFIFEE" and not r.get("_delete", False) and not float(r.get("volume") or 0):
                 inherit_fee = r.get("fee", "0")
                 r["_delete"] = True
                 break
@@ -836,6 +932,16 @@ def merge_internal_transactions(rows: list, internal_txs: list, wallet: str, flr
                  **{k: src[k] for k in ("_pool", "_v3_closed") if k in src})
             continue
 
+        # SparkDEX Perps の払い出し・返金 (キーパーの取引で届く)。損益は決済の行で計上する
+        if not own_tx and (tx.get("from") or "").lower() in dapps.PERPS_STORES:
+            names = {(e[0], e[1] in dapps.PERPS_STORES) for e in ((events or {}).get(tx_hash.lower()) or {}).get("l", ())}
+            if ("LpOut", True) in names or ("PerpCancel", True) in names:
+                emit("[SparkDEX Perps] Withdraw LP FLR", status="skip", action="RECOVER", _async=True,
+                     _lp=(dapps.PERPS_LP, "recover"), _pool=f"{dapps.PERPS_LP}:FLR")
+            else:
+                emit("[SparkDEX Perps] 証拠金・払い出し FLR（損益は決済の行で計上）", status="skip", action="RECOVER")
+            continue
+
         # 3. トークン → ネイティブFLR の Swap (例: BlazeSwap swapExactTokensForNAT)
         token_sends = [r for r in tx_rows
                        if r["action"] == "SELL" and r["base"] not in ("FLR", "WFLR")
@@ -843,6 +949,12 @@ def merge_internal_transactions(rows: list, internal_txs: list, wallet: str, flr
         receives = [r for r in tx_rows if r["action"] in ("BUY", "BONUS") and float(r.get("volume") or 0) > 0]
         if own_tx and len(token_sends) == 1 and not receives:
             s = token_sends[0]
+            if (s.get("counterparty") == ZERO_ADDRESS and s["base"] not in LST_MAP and to_addr not in ROUTER_TO_DEX
+                    and (s.get("_tok") or ("", ""))[1] not in dapps.SWAP_MINTS):
+                # その場で焼却された = 預かり証の返却かもしれない → 決めずに要確認
+                s["comment"] = f"[Transfer] Send {s['base']}（預かり証の返却かもしれません）"
+                emit("[Transfer] Receive FLR（預けた分の戻りなら出力不要）", status="review", action="BUY", counterparty=to_addr)
+                continue
             s_vol = Decimal(s["volume"])
             dex = ROUTER_TO_DEX.get(to_addr) or (to_name.replace("DexRouter", "").replace("Router", "") if "Router" in to_name else "DEX")
             s["action"] = "SELL"
@@ -859,7 +971,8 @@ def merge_internal_transactions(rows: list, internal_txs: list, wallet: str, flr
         proto_row = next((r for r in tx_rows
                           if r.get("comment", "").startswith("[")
                           and r.get("comment", "").split("]")[0] + "]" not in ("[Transfer]", "[Wrap]", "[FLR Staking]", "[Delegate]", "[rFLR]")
-                          and r.get("action") in ("SELL", "SENDFEE", "LEND") and r.get("base") in ("FLR", "WFLR")), None)
+                          and r.get("action") in ("SELL", "SENDFEE", "LEND", "DEFIFEE") and r.get("base") in ("FLR", "WFLR")
+                          and float(r.get("volume") or 0) > 0), None)
         if proto_row:
             new_vol = Decimal(proto_row["volume"]) - flr_vol
             if new_vol > 0:
@@ -867,6 +980,11 @@ def merge_internal_transactions(rows: list, internal_txs: list, wallet: str, flr
                 if proto_row.get("counter_volume") and proto_row.get("counter") not in ("JPY", "", None):
                     # Swap の送付量が減ったので、交換比率も実際に払った量で出し直す
                     proto_row["price"] = ratio_str(Decimal(proto_row["counter_volume"]), new_vol)
+                continue
+            if new_vol == 0 and proto_row.get("counter") in ("JPY", "", None):  # 払った分が全額返ってきた
+                proto_row["volume"] = "0"
+                proto_row["status"] = "skip"
+                proto_row["comment"] += "（全額返金）"
                 continue
 
         # 5. 自分でFLRを払ったtx (ゲーム・NFTのミントなど)
@@ -893,6 +1011,10 @@ def merge_internal_transactions(rows: list, internal_txs: list, wallet: str, flr
             continue
         elif to_name in _REWARD_LABELS:
             comment = _REWARD_LABELS[to_name]
+        elif not dapps.is_reward_method(method):
+            emit(f"[{to_name or 'Contract'}] {method} でFLR受取（報酬なら BONUS、借入・返金・預けた分の戻りなら別の扱い）",
+                 status="review", action="BUY")
+            continue
         elif to_name:
             comment = f"[{to_name}] Claim FLR"
         else:

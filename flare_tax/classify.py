@@ -30,7 +30,7 @@ def classify_flr_transaction(tx: dict, wallet: str) -> Optional[dict]:
       4. Contract call (from == wallet, value == 0) → DEFIFEE / skip
     """
     from_addr = (tx.get("from", {}).get("hash", "") or "").lower()
-    to_addr = (tx.get("to", {}).get("hash", "") or "").lower()
+    to_addr = ((tx.get("to") or {}).get("hash", "") or "").lower()  # コントラクトの作成では to が空
     wallet_lower = wallet.lower()
     value = int(tx.get("value", "0"))
     gas_fee = calc_gas_fee(tx)
@@ -46,6 +46,7 @@ def classify_flr_transaction(tx: dict, wallet: str) -> Optional[dict]:
         "fee_ccy": "FLR",
         "tx_hash": tx_hash,
         "block": tx.get("block_number") or tx.get("block"),
+        "_dir": "in" if to_addr == wallet_lower else "out",
     }
 
     # Rule 0: Failed transaction — assets did not move
@@ -106,11 +107,7 @@ def classify_flr_transaction(tx: dict, wallet: str) -> Optional[dict]:
         decoded_input = tx.get("decoded_input") or {}
         # decoded_input が無い (エクスプローラーが記号で返した) ときは、名前に直した method を使う
         method = decoded_input.get("method_call", "") or tx.get("method") or ""
-        to_name = tx.get("to", {})
-        if isinstance(to_name, dict):
-            to_name = to_name.get("name", "") or ""
-        else:
-            to_name = ""
+        to_name = (tx.get("to") or {}).get("name") or ""
 
         if "castVote" in method:
             comment = "[FIP] Cast Vote"
@@ -237,6 +234,8 @@ def classify_token_transfer(transfer: dict, wallet: str) -> dict:
         "block": transfer.get("block_number"),
         # (シンボル, アドレス)。同じシンボルを名乗る別トークンと区別するため、行に持たせておく
         "_tok": (symbol, token_addr),
+        # 自分から見た向き。後の処理で action を書き換えても、入ったのか出たのかが分かるように
+        "_dir": "in" if to_addr == wallet_lower else "out",
     }
 
     # Rule 7: Self-transfer

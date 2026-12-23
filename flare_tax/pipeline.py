@@ -2,6 +2,7 @@
 取得済みデータ → クリプタクト行 の純粋パイプライン (ネットワークI/Oなし)。
 """
 
+from decimal import Decimal
 from typing import Optional
 
 from .classify import (
@@ -9,7 +10,8 @@ from .classify import (
     classify_flr_transaction,
     classify_token_transfer,
 )
-from .helpers import WFLR_ADDRESS, ZERO_ADDRESS, filter_by_date
+from . import dapps
+from .helpers import WFLR_ADDRESS, ZERO_ADDRESS, filter_by_date, wei_to_flr
 from .protocols import normalize_method
 from .postprocess import (
     link_bridge_round_trips,
@@ -26,8 +28,12 @@ def classify_wallet(
     internal_txs: list,
     wallet: str,
     fxrp_mint_txs: Optional[set] = None,
+    events: Optional[dict] = None,
 ) -> list:
-    """1つのアドレスの生データを、差分計上の手前 (ステップ1〜5) まで分類する。"""
+    """
+    1つのアドレスの生データを、差分計上の手前 (ステップ1〜5) まで分類する。
+    events: 取引ログから取り出したイベント {ハッシュ (小文字): dapps.decode_logs の結果}
+    """
     rows = []
     seen_hashes = set()
     # エクスプローラーが記号で返したメソッド名を、分かる範囲で名前に直しておく (判定の揺れを防ぐ)
@@ -52,20 +58,45 @@ def classify_wallet(
             transfer["_fxrp_mint"] = True
         rows.append(classify_token_transfer(transfer, wallet))
 
+    dapps.alias_wrapped(rows)
+
     # 3. Post-process: rFLR Withdraw / Delegate rewards
     rows = post_process_wflr_mints(rows, flr_txs_by_hash)
 
     # 4. Post-process: DeFi transaction groups (registry + generic patterns)
-    rows = post_process_defi_groups(rows, flr_txs_by_hash)
+    #    コントラクトのイベントが要る dApp は dapps.py で判定する。native_done = FLR の受け取りまで処理済みの取引
+    events = events or {}
+    tokens = dapps.token_table(token_transfers)
+    prep = dapps.prepare(flr_txs, events, wallet, token_transfers)
+    native_done: set = set()
+    rows = post_process_defi_groups(rows, flr_txs_by_hash, {
+        "wallet": wallet.lower(), "events": events, "tokens": tokens, "prep": prep,
+        "native": _native_flows(internal_txs, wallet), "native_done": native_done})
 
     # 5. Internal transactions (FLR staking rewards / refunds)
     #    ※LP差分計上より先に実行する: addLiquidityFLRの余りFLR返金を
     #      LEND元本から差し引いてから集計するため
-    rows = merge_internal_transactions(rows, internal_txs, wallet, flr_txs_by_hash)
+    rows = merge_internal_transactions(rows, internal_txs, wallet, flr_txs_by_hash, events, native_done)
+
+    # Perps の決済損益 (キーパーの取引の中で決まるので、イベントから行を作る)
+    rows += dapps.margin_rows(events, prep, tokens, wallet, {h.lower() for h in flr_txs_by_hash})
 
     for r in rows:
         r["wallet"] = wallet.lower()
     return rows
+
+
+def _native_flows(internal_txs: list, wallet: str) -> dict:
+    """取引ごとの、内部トランザクションによる FLR の増減 (入 − 出)。"""
+    w, out = wallet.lower(), {}
+    for t in internal_txs:
+        if t.get("isError") != "0" or t.get("callType") == "delegatecall":
+            continue
+        value, h = int(t.get("value") or 0), t.get("hash") or t.get("transactionHash") or ""
+        frm, to = (t.get("from") or "").lower(), (t.get("to") or "").lower()
+        if value and frm != to and w in (frm, to):
+            out[h] = out.get(h, Decimal(0)) + Decimal(wei_to_flr(str(value))) * (1 if to == w else -1)
+    return out
 
 
 def build_result(
@@ -79,6 +110,7 @@ def build_result(
     extra_wallets: Optional[list] = None,
     oft_events: Optional[dict] = None,
     notices: Optional[list] = None,
+    events: Optional[dict] = None,
 ) -> dict:
     """
     Classify raw Blockscout data into Cryptact rows and stats.
@@ -90,14 +122,14 @@ def build_result(
     差分計上 (LP・レンディング・vault) は全アドレスを通して行う。
     """
     datasets = [{"wallet": wallet, "flr_txs": flr_txs, "token_transfers": token_transfers,
-                 "internal_txs": internal_txs, "fxrp_mint_txs": set()}] + list(extra_wallets or [])
+                 "internal_txs": internal_txs, "fxrp_mint_txs": set(), "events": events}] + list(extra_wallets or [])
     owned = {d["wallet"].lower() for d in datasets}
 
     rows = []
     all_transfers = []
     for i, d in enumerate(datasets):
         w_rows = classify_wallet(d["flr_txs"], d["token_transfers"], d["internal_txs"],
-                                 d["wallet"], d.get("fxrp_mint_txs"))
+                                 d["wallet"], d.get("fxrp_mint_txs"), d.get("events"))
         if i > 0:
             short = f"{d['wallet'][:6]}…{d['wallet'][-4:]}"
             for r in w_rows:
@@ -135,7 +167,8 @@ def build_result(
     rows = [r for r in rows if not r.get("_delete", False)]
     for r in rows:
         r.pop("_delete", None)
-        for k in ("_lp", "_pool", "_async", "_locked", "_owner", "_v3_closed"):
+        for k in ("_lp", "_pool", "_async", "_locked", "_owner", "_v3_closed", "_dir", "_wrapped", "_chip", "_excess",
+                  "_excess_comment"):
             r.pop(k, None)
         # counterparty(相手先)はアドレス帳での判断が必要な「素の送受金」だけに残す。
         # Swap/LP/報酬等に再分類された行の相手はコントラクトなので登録対象外

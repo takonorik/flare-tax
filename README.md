@@ -45,7 +45,7 @@ Flare Network のウォレットの取引履歴を読み、日本の暗号資産
 
 ## 対応サービス
 
-LP・レンディング・Vault の税務方針は「差分計上」です。預け入れは LEND、引き出しは RECOVER で元本を動かし、元本を超えて戻った分だけ BONUS（差益）にします。完全に引き上げたときの元本割れは、LOSS（差損）を自動で作ります。
+LP・レンディング・Vault の税務方針は「差分計上」です。預け入れは LEND、引き出しは RECOVER で元本を動かし、元本を超えて戻った分だけ BONUS（差益）にします。完全に引き上げたときの元本割れは、LOSS（差損）を自動で作ります。ただし、申請してから後日受け取る方式の Vault（Upshift など）は、残りが後で届くかもしれないので自動では作りません。
 
 「完全に引き上げた」の判定は次のとおりです。
 
@@ -54,6 +54,16 @@ LP・レンディング・Vault の税務方針は「差分計上」です。預
 - レンディング・Vault：預けた証明のトークンが0に戻ったとき
 
 一部だけ引き出した場合は、先に元本に充てます（元本回収法）。途中の状態でも計算は決まった結果になり、プール別の残りの元本と確定した損益は、画面の「オープンポジション台帳」で確認できます。
+
+### 判定の決まり
+
+判定は、画面に出る名前ではなく、コントラクトのアドレス・関数・イベント（取引の記録）で行います。
+
+- **Swap は、受け取る量が決まった時点**で計上します。stFLR は申請した時、sFLR と Firelight（stXRP）は待機後に受け取った時です。
+- **比率が増えていくトークン（LST）は別のコイン**なので Swap。**中身と1対1の包みトークン（WFLR、sw-sFLR、wBANK）は同じコイン**なので出力しません。
+- **先物（Perps）は、決済・清算で確定した損益だけ**を MARGINGAIN / MARGINLOSS にします。証拠金の出し入れと含み損益は出しません。
+- **V3 の LP の手数料は、受け取った時に BONUS** です。関数の名前ではなく、イベントで元本と手数料を分けます。
+- **決め手が無い取引は推測せず、要確認**にします。知らないコントラクトから受け取っただけの取引や、確認していない Vault がこれに当たります。
 
 ### Flare 本体の機能
 
@@ -78,18 +88,22 @@ LP・レンディング・Vault の税務方針は「差分計上」です。預
 | dApp | 対応内容 |
 |------|---------|
 | SparkDEX | Swap / V3 集中流動性 LP（NFT ポジション・プロキシ対応）/ ICHI Vault（差分計上）/ 報酬請求 / 遅延アンステーク |
+| SparkDEX Perps | 決済・清算の損益は MARGINGAIN / MARGINLOSS、注文の実行手数料は DEFIFEE、流動性の提供は差分計上 |
+| Flamix | 決済の損益（戻った額 − 預けた証拠金）は MARGINGAIN / MARGINLOSS、流動性の提供は差分計上 |
+| Nexapia / LineHub | V3 LP（差分計上、手数料は BONUS） |
+| FlareBank（BANK） | 購入・売却は Swap、売却代金を超えて届いた WFLR は配当の BONUS、wBANK の手数料は LOSS |
 | BlazeSwap | Swap / V2 LP / デリゲート報酬の請求 |
-| Enosys DEX | Swap / V2 LP（addLiquidityFLR の内部 FLR 返却に対応）/ ファームへの預け入れ |
-| Enosys Loans | Trove の開閉（BORROW / RETURN と担保）/ Stability Pool / CDP の借入 |
+| Enosys DEX | Swap / V2・V3 LP（addLiquidityFLR の内部 FLR 返却に対応）/ ファームへの預け入れ |
+| Enosys Loans | Trove の開閉（BORROW / RETURN と担保。担保の種類ごとに管理）/ Stability Pool / CDP の借入 |
 | Kinetic | Supply / Withdraw / Borrow / Repay（LEND / RECOVER / BORROW / RETURN） |
-| Mystic（Morpho） | Supply / Withdraw / Borrow（VaultV2 / Morpho） |
-| sFLR / stFLR / stXRP / flrETH（リキッドステーキング） | ステークとアンステークを別のコインへの交換（Swap）として扱う。即時アンステークの手数料は受取量に含まれるので、別の行にしない。遅延アンステークは、受取量が決まる時点で Swap（stFLR は申請時、sFLR は Unlock 後の受け取り時。sFLR の数量は Redeem イベントから取得） |
+| Morpho（Mystic など） | Supply / Withdraw / Borrow / Repay。まとめ操作（Bundler）はイベントから1つずつに分ける |
+| sFLR / stFLR / stXRP / flrETH（リキッドステーキング） | ステークとアンステークを別のコインへの交換（Swap）として扱う。即時アンステークの手数料は受取量に含まれるので、別の行にしない。遅延アンステークは、受取量が決まる時点で Swap（stFLR は申請時、sFLR と stXRP は待機後の受け取り時。sFLR の数量は Redeem イベントから取得） |
 | SPRK（xSPRK） | 変換とステーキングはスキップ、報酬は BONUS、早く戻したときのペナルティは LOSS |
 | Kii（JOULE） | JOULE と同じコインとして扱う。報酬は BONUS |
 | DaoFlare | DFLR の焼却はスキップ、HLN 報酬は BONUS |
-| Upshift（earnXRP）/ MXRPY / More Markets | Vault の預け入れを差分計上 |
+| Upshift / MXRPY / More Markets / Accumora / Bizantine / StratEx / Clearpool / Lodestar / Teralend / Spectra MetaVault | Vault・レンディングの預け入れを差分計上 |
 | Stargate / OFT ブリッジ | 手数料は SENDFEE。送付の本体は要確認（自分宛てなら出力不要）。同じトークンで戻った往復は、減った分だけ SENDFEE |
-| Spectra（PT） | 固定利回りの預け入れ・引き出しは差分計上。原資産から IBT への変換は Swap |
+| Spectra（PT） | 固定利回りの預け入れ・引き出しは差分計上。原資産から IBT への変換は Swap。YT・SPT の売買は要確認 |
 | Cyclo（cysFLR） | Swap として出力（税務上の扱いは定まっていないので、ご自身で判断してください） |
 | OpenOcean / UniversalRouter | 汎用の Swap 判定でカバー |
 
