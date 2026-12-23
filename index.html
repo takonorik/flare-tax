@@ -1667,7 +1667,8 @@
             <tbody>
               <tr><td>V2 の LP（BlazeSwap・Enosys V2 など）</td><td>受け取った LP トークンが0に戻ったとき</td></tr>
               <tr><td>V3 の LP（SparkDEX・Enosys V3 など）</td><td>ポジション（NFT）ごとに元本を管理し、そのポジションの流動性が0になったとき</td></tr>
-              <tr><td>レンディング・Vault</td><td>預けた証明のトークン（kToken・シェアなど）が0に戻ったとき。申請してから後日受け取る方式（Upshift など）は、残りが後で届くかもしれないので自動では確定しません</td></tr>
+              <tr><td>Vault</td><td>預けた証明のトークン（シェア）が0に戻ったとき。申請してから後日受け取る方式（Upshift など）は、残りが後で届くかもしれないので自動では確定しません</td></tr>
+              <tr><td>Kinetic・Morpho</td><td>自動では確定しません。元本割れで引き上げたときは、オープンポジション台帳に残った元本を確認してください</td></tr>
             </tbody>
           </table>
         </div>
