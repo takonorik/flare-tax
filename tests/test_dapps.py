@@ -204,6 +204,39 @@ def test_known_vault_uses_difference(address, back, expected):
     assert not brief(rows, "review")
 
 
+def test_oxenflow_earn_is_paid_by_inner_vault():
+    """Oxenflow の Earn は、預けた証明を返したあと、原資産が中身の Upshift の Vault から直接届く。"""
+    earn, inner = "0xd764d1fafc35752f13fbe9a93441bedf990ded67", "0x373d7d201c8134d4a2f7b5c63560da217e3dea28"
+    TOKENS[earn] = ("OEFXRP", 6)
+    c = Chain()
+    c.tx(earn, "deposit", moves=[(FXRP, ME, earn, 100 * E6), (earn, ZERO, ME, 98 * E6)])
+    c.tx(earn, "requestRedeem", moves=[(earn, ME, ZERO, 98 * E6)])
+    assert not brief(c.rows(), "export", "review")
+    c.tx(earn, "claim", moves=[(FXRP, inner, ME, 103 * E6)])
+    assert brief(c.rows(), "export") == [("BONUS", "FXRP", 3, "JPY")]
+    assert not brief(c.rows(), "review")
+
+
+@pytest.mark.parametrize("router,dex", [("0x090353bae8e39fa6eec23ab61dbded88e1bba121", "Oxenflow"),
+                                        ("0x198fc70dfe05e755c81e54bd67bff3f729344b9b", "LI.FI")])
+def test_swap_windows_are_named(router, dex):
+    c = Chain()
+    c.tx(router, "swap", moves=[(FXRP, ME, router, 10 * E6), (USDT0, router, ME, 20 * E6)])
+    row = next(r for r in c.rows() if r["status"] == "export" and r["action"] in ("BUY", "SELL"))
+    assert row["comment"].startswith(f"[{dex}] Swap")
+
+
+def test_lifi_swap_and_bridge_goes_to_review():
+    """交換してから別チェーンへ送る取引は、FLR だけを送っても手数料とみなさず、出力不要とも案内しない。"""
+    lifi = "0x198fc70dfe05e755c81e54bd67bff3f729344b9b"
+    c = Chain()
+    c.tx(lifi, "swapAndStartBridgeTokensViaStargate", value=100 * E18)
+    rows = c.rows()
+    assert brief(rows, "review") == [("SELL", "FLR", 100, "JPY")]
+    assert not brief(rows, "export")
+    assert not any("出力不要" in r["comment"] for r in rows if r["status"] == "review")
+
+
 def test_unknown_vault_goes_to_review():
     rows = vault("0x" + "33" * 20, 105)
     assert not brief(rows, "export")

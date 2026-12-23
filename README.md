@@ -93,6 +93,8 @@ LP・レンディング・Vault の税務方針は「差分計上」です。預
 | Nexapia / LineHub | V3 LP（差分計上、手数料は BONUS） |
 | FlareBank（BANK） | 購入・売却は Swap、売却代金を超えて届いた WFLR は配当の BONUS、wBANK の手数料は LOSS |
 | BlazeSwap | Swap / V2 LP / デリゲート報酬の請求 |
+| Oxenflow | Swap / Earn（中身は Upshift・MXRPY の Vault。同じ預け先として差分計上） |
+| LI.FI | 同じチェーン内の交換は Swap。別チェーンへの送付は要確認（交換してから送る取引は、交換の分の計上が必要） |
 | Enosys DEX | Swap / V2・V3 LP（addLiquidityFLR の内部 FLR 返却に対応）/ ファームへの預け入れ |
 | Enosys Loans | Trove の開閉（BORROW / RETURN と担保。担保の種類ごとに管理）/ Stability Pool / CDP の借入 |
 | Kinetic | Supply / Withdraw / Borrow / Repay（LEND / RECOVER / BORROW / RETURN） |
@@ -102,7 +104,7 @@ LP・レンディング・Vault の税務方針は「差分計上」です。預
 | Kii（JOULE） | JOULE と同じコインとして扱う。報酬は BONUS |
 | DaoFlare | DFLR の焼却はスキップ、HLN 報酬は BONUS |
 | Upshift / MXRPY / More Markets / Accumora / Bizantine / StratEx / Clearpool / Lodestar / Teralend / Spectra MetaVault | Vault・レンディングの預け入れを差分計上 |
-| Stargate / OFT ブリッジ | 手数料は SENDFEE。送付の本体は要確認（自分宛てなら出力不要）。同じトークンで戻った往復は、減った分だけ SENDFEE |
+| Stargate / OFT ブリッジ（Hyperliquid 向けの窓口を含む） | 手数料は SENDFEE。送付の本体は要確認（自分宛てなら出力不要）。同じトークンで戻った往復は、減った分だけ SENDFEE |
 | Spectra（PT） | 固定利回りの預け入れ・引き出しは差分計上。原資産から IBT への変換は Swap。YT・SPT の売買は要確認 |
 | Cyclo（cysFLR） | Swap として出力（税務上の扱いは定まっていないので、ご自身で判断してください） |
 | OpenOcean / UniversalRouter | 汎用の Swap 判定でカバー |

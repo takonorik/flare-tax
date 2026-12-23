@@ -127,6 +127,10 @@ for _a, _s in (
     ("0x1529828d271285ac60ff23afcb4dc70a5d98a971", "acsFLR"), ("0x836eaf67801937ca310864848a936ced8a7e60e1", "acsFLR"),
 ):
     SHARE_VAULTS[_a] = ("Accumora", _s, False, ())
+# Oxenflow の Earn: 中身は Upshift / Monarq の Vault。後日の受け取りは中身の Vault から直接届くので、同じプールとして扱う
+for _a, _p in (("0xd764d1fafc35752f13fbe9a93441bedf990ded67", "Upshift"), ("0x6a99e313dd7ebf7cae96db6b191e04b93b85dd72", "Upshift"),
+               ("0x533699f7cd42f2e4e3fbed90864e1fc4367ceb41", "Upshift"), ("0xfac052896efdfd10611e9590a336ba731418e19a", "MXRPY")):
+    SHARE_VAULTS[_a] = (_p, "FXRP", True, ())
 
 LODESTAR_BOOK = "0x9b479f47ef25e0ed2134f38d3c4e1022a8695ed8"
 

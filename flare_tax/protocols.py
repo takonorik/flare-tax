@@ -216,7 +216,11 @@ def normalize_method(tx: dict) -> None:
     if name:
         tx["method"] = name
 
-ROUTER_TO_DEX = {}
+LIFI = "0x198fc70dfe05e755c81e54bd67bff3f729344b9b"
+ROUTER_TO_DEX = {LIFI: "LI.FI"}
+for _addr in ("0xcff3aa422fd750fa052a0e4f6e7e34ebda0291e5", "0x9647ac4d2f6dce2ea8a9ebcc78ca8716b0f816c7",
+              "0x34dfe7abcc10fdeb5a35e6a3fb1667600434c1af", "0x090353bae8e39fa6eec23ab61dbded88e1bba121"):
+    ROUTER_TO_DEX[_addr] = "Oxenflow"
 for _dex, _addrs in DEX_ROUTERS.items():
     for _addr in _addrs:
         ROUTER_TO_DEX[_addr.lower()] = _dex
@@ -814,21 +818,32 @@ def handle_spectra(group_rows, sends, receives, ctx) -> None:
 # ---------------------------------------------------------------------------
 
 def match_bridge(group_rows, sends, receives, ctx) -> bool:
-    return "Stargate" in ctx["to_name"] or ctx["method"] == "send" or ctx["method"].startswith("send(")
+    return ("Stargate" in ctx["to_name"] or ctx["method"] == "send" or ctx["method"].startswith(("send(", "sendOFT"))
+            or _lifi_bridge(ctx))
+
+
+def _lifi_bridge(ctx) -> bool:
+    """LI.FI (ほかのアプリの中からも使われる窓口) から別チェーンへ送る取引。同じチェーン内の交換は通常の Swap 判定に任せる。"""
+    return ctx["to_addr"] == LIFI and "tartBridgeTokensVia" in ctx["method"]
 
 
 def handle_bridge(group_rows, sends, receives, ctx) -> None:
+    # LI.FI で FLR だけを送ったときは、送る本体と手数料が一緒なので分けられない
+    only_flr = _lifi_bridge(ctx) and not any(r["base"] != "FLR" for r in sends)
+    # 送る前に別のトークンへ交換する取引 (swapAndStartBridge...) は、送っただけではないので「出力不要」とは案内しない
+    swapped = _lifi_bridge(ctx) and ctx["method"].startswith("swapAnd")
     for r in group_rows:
         if float(r.get("volume", "0")) <= 0:
             continue
-        if r["base"] == "FLR" and r["action"] in ("SELL", "SENDFEE"):
+        if r["base"] == "FLR" and r["action"] in ("SELL", "SENDFEE") and not only_flr:
             # 同梱のネイティブFLRはブリッジ手数料
             r["action"] = "SENDFEE"
             r["status"] = "export"
             r["comment"] = "[Bridge] Bridge Fee"
         elif r["action"] in ("SELL", "SENDFEE"):
             r["status"] = "review"
-            r["comment"] = f"[Bridge] Send {r['base']} to another chain (自分宛なら出力不要)"
+            r["comment"] = (f"[LI.FI] Swap {r['base']} して別チェーンへ送付（交換の分は Swap の計上が必要。受け取ったトークンと数量を確認してください）"
+                            if swapped else f"[Bridge] Send {r['base']} to another chain (自分宛なら出力不要)")
 
 
 # ---------------------------------------------------------------------------
