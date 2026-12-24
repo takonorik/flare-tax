@@ -725,7 +725,7 @@
     @media (max-width: 640px) {
       .appbar-in { row-gap: 8px; }
       .navtabs { width: 100%; justify-content: space-between; }
-      .nav-btn { padding: 5px 12px; font-size: 0.76rem; }
+      .nav-btn { padding: 5px 8px; font-size: 0.72rem; }
     }
 
     /* ===== 説明ページ ===== */
@@ -754,14 +754,53 @@
     .doc tbody tr:hover { background: transparent; }
     .doc .note-box { font-size: 0.8rem; }
 
-    /* 目次 (JS が見出しから作る)。PC では画面に固定し、長ければ中でスクロール */
+    /* ページの中の切り替え (仕訳の考え方)。スクロールしても上に残る */
+    .subtabs {
+      position: sticky;
+      top: calc(var(--appbar-h, 64px) + 8px);
+      z-index: 20;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 4px;
+      margin: -60px 0 14px;
+      padding: 4px;
+      background: var(--surface);
+      border: 2px solid var(--line);
+      border-radius: 18px;
+    }
+    .subtabs a {
+      padding: 9px 6px;
+      border-radius: 13px;
+      text-align: center;
+      text-decoration: none;
+      color: var(--muted);
+      font: 800 0.86rem var(--sans);
+    }
+    .subtabs a:hover { color: var(--text); background: var(--pink-tint); }
+    .subtabs a.active { background: var(--pink); color: #fff; }
+    .subtabs ~ .card.panel { margin-top: 0; }
+    #page-concepts .doc h2, #page-concepts .doc h3, #page-concepts .lb-filter { scroll-margin-top: calc(var(--appbar-h, 64px) + 80px); }
+    .doc [hidden] { display: none !important; }  /* 絞り込みで隠す (カードなどの display 指定に負けない) */
+    /* 種類で絞り込むボタン */
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 12px; }
+    .chips button {
+      min-height: 32px;
+      padding: 4px 13px;
+      border: 2px solid var(--pink-soft);
+      border-radius: 99px;
+      background: none;
+      color: var(--text);
+      font: 800 0.76rem var(--sans);
+      cursor: pointer;
+    }
+    .chips button:hover { background: var(--pink-tint); }
+    .chips button[aria-pressed="true"] { background: var(--pink); border-color: var(--pink); color: #fff; }
+
+    /* 目次 (JS が見出しから作る)。PC では画面に固定する。短いページだけに付け、中でスクロールさせない */
     .doc-toc {
       position: sticky;
       top: calc(var(--appbar-h, 64px) + 16px);
       margin-top: -60px;
-      max-height: calc(100vh - var(--appbar-h, 64px) - 32px);
-      overflow-y: auto;
-      overscroll-behavior: contain;
       background: var(--surface);
       border: 2px solid var(--line);
       border-radius: 20px;
@@ -792,13 +831,11 @@
     }
     .toc-item:hover { color: var(--text); background: var(--pink-tint); }
     .toc-item.active { color: var(--text); font-weight: 900; border-left-color: var(--pink); background: var(--pink-tint); }
-    .doc-toc li.sub .toc-item { padding-left: 22px; font-size: 0.72rem; font-weight: 600; }
-    .doc-toc li.sub .toc-item.active { font-weight: 800; }
     @media (max-width: 1000px) {
       /* 狭い画面: 1カラムに戻し、目次は本文の上に固定なしで置く (開閉できる。項目は折り返すチップ) */
       .doc-layout { grid-template-columns: minmax(0, 1fr); gap: 0; }
       .doc-layout > .card.panel { margin-top: 0; }
-      .doc-toc { order: -1; position: static; max-height: none; overflow: visible; margin-bottom: 16px; padding: 10px 14px; }
+      .doc-toc { order: -1; position: static; margin-bottom: 16px; padding: 10px 14px; }
       .doc-toc summary { pointer-events: auto; cursor: pointer; padding: 0; margin: 0; border: 0; }
       .doc-toc summary::after { content: " ▸"; color: var(--pink); }
       .doc-toc details[open] > summary { margin-bottom: 8px; }
@@ -807,7 +844,6 @@
       .doc-toc ul { flex-direction: row; flex-wrap: wrap; gap: 6px; }
       .toc-item { width: auto; border: 2px solid var(--pink-soft); border-radius: 99px; padding: 3px 10px; }
       .toc-item.active { border-color: var(--pink); }
-      .doc-toc li.sub .toc-item { padding-left: 10px; }
     }
 
     /* 対応サービスと取引の種類 (カード一覧) */
@@ -858,7 +894,7 @@
     }
     .svc-go:hover { text-decoration: underline; }
 
-    /* コメントの区分け一覧: 絞り込みと、表の見た目 */
+    /* コメント一覧・対応サービス: 絞り込みと、表の見た目 */
     .lb-filter { margin: 10px 0 6px; max-width: 420px; }
     .lb-none { margin: 10px 0; font-weight: 800; color: var(--muted); }
     .doc .lb-grp { color: var(--pink); font-weight: 900; }
@@ -926,9 +962,10 @@
       <span class="for-pill">for Cryptact</span>
     </div>
     <nav class="navtabs" aria-label="ページ">
-      <a class="nav-btn" href="#tool" data-page="tool">ツール</a>
+      <a class="nav-btn" href="#tool" data-page="tool">計算</a>
+      <a class="nav-btn" href="#concepts" data-page="concepts">仕訳の考え方</a>
+      <a class="nav-btn" href="#tokens" data-page="tokens">対応トークン</a>
       <a class="nav-btn" href="#guide" data-page="guide">使い方</a>
-      <a class="nav-btn" href="#concepts" data-page="concepts">区分けの考え方</a>
       <a class="nav-btn" href="#disclaimer" data-page="disclaimer">免責事項</a>
     </nav>
   </div></div>
@@ -1169,519 +1206,29 @@
   </div>
   </div>
 
-  <!-- ===== 使い方 ===== -->
-  <div class="page" id="page-guide" hidden>
-    <header class="hero">
-      <div class="hero-in">
-        <h1 class="catch">使い方</h1>
-        <p class="lead">ウォレットを登録して取得 → 一覧を確認 → CSVをクリプタクトに取り込む、の流れです。</p>
-      </div>
-    </header>
-    <div class="container doc-layout">
-      <div class="card panel doc">
-        <h2>1. ウォレットを登録する</h2>
-        <ul>
-          <li>名前とアドレスを登録します（最大20件、このブラウザに保存）。<strong>Flare Smart Accounts のアドレスも一緒に登録</strong>してください。</li>
-          <li>登録したアドレスはすべて同じ持ち主として扱います。アドレス間の移動は送金として、CSVには出しません。</li>
-          <li>「💾 ウォレットをファイルに保存」で、ウォレット・トークン設定・アドレス帳を別のブラウザやPCに引っ越せます。</li>
-        </ul>
-
-        <h2>2. 取引を取得する</h2>
-        <ul>
-          <li>開始日・終了日は<strong>CSVに出す期間の絞り込み</strong>です。計算は常に全履歴が対象です（LP・貸付の元本を過去の預入から計算するため。初回の取得は数分かかります）。</li>
-          <li>取得するのは公開されている取引履歴だけです。秘密鍵や署名は使いません。</li>
-          <li>2回目からは、<strong>履歴ファイル</strong>を使うと数秒〜数十秒で終わります（下の手順）。</li>
-        </ul>
-
-        <h3>履歴ファイルの使い方（2回目から速くする）</h3>
-        <p>取得した履歴をファイルに保存しておくと、次回は新しい取引だけを取りに行きます。計算はこれまでどおり全履歴で行うので、結果は変わりません。</p>
-        <ol>
-          <li><strong>初回は、そのまま取得</strong>：何も読み込まずに「取引を取得する」を押します（全履歴の取得なので数分かかります）。</li>
-          <li><strong>保存する</strong>：終わると集計の上に帯が出ます。「💾 最新の履歴ファイルを保存」を押して、<code>flare_history_年月日.json.gz</code> を PC に保存します。</li>
-          <li><strong>次回は、読み込んでから取得</strong>：「📂 履歴ファイルを読み込む」で保存したファイルを選び、「取引を取得する」を押します。</li>
-          <li><strong>また保存する</strong>：取得が終わったら、もう一度「💾 最新の履歴ファイルを保存」を押します。次回はこの新しいファイルを使います。</li>
-        </ol>
-        <ul>
-          <li><strong>読み込むと、予定が出ます</strong>：ファイル名の下に、ウォレットごとに「どこまで保存済みか」と「続きだけ取得するか、全履歴を取得するか」が出ます。履歴ファイルは、あればいつも読み込んでください（使えないファイルのときは、自動で全履歴を取得します）。</li>
-          <li><strong>ファイルは常に1つ</strong>です。登録した全ウォレットの分が1つに入ります。新しいファイルを保存したら、古いファイルは捨てて大丈夫です。</li>
-          <li><strong>ウォレットを追加したとき</strong>も、同じファイルを読み込んで取得します。追加したウォレットだけ全履歴を取り、同じファイルに入ります。</li>
-          <li><strong>全履歴を取り直す</strong>：ファイルを読み込むと出るチェックです。入れて取得すると、ファイルを使わずに最初から取り直します。申告の前などの節目や、ℹ️ の表示が出たときに使います。取り直したあとは、履歴ファイルとの違いも調べて、帯でお知らせします。</li>
-          <li><strong>スマホで使う場合</strong>：履歴ファイルは使わず、何も読み込まずに取得してください（毎回、全履歴の取得になります）。ファイルの保存・読み込みと、クリプタクトへの CSV の取り込みは PC での利用を想定しています。</li>
-        </ul>
-
-        <h2>3. 一覧を確認する</h2>
-        <div class="table-wrapper">
-          <table>
-            <thead><tr><th>状態</th><th>意味</th><th>すること</th></tr></thead>
-            <tbody>
-              <tr><td><span class="status-badge status-export">出力</span></td><td>出力対象。損益に関わる行です。</td><td>基本はそのままで大丈夫です。</td></tr>
-              <tr><td><span class="status-badge status-review">要確認</span></td><td>要確認。外部アドレスとの送受金など、ツールだけでは判断できない行です。円価格を取得できなかった出力対象の行（「⚠ 円価格を取得できませんでした」）もここに入ります。</td><td>自分の別ウォレットや取引所との移動なら、アドレス帳で相手を「自分」に登録すると送金扱いになります。売買・受け取りなら種類を選んでチェックを入れます。円価格が無い行は、単価を調べて CSV に入れるか、クリプタクトの修正画面で入力します。</td></tr>
-              <tr><td><span class="status-badge status-skip">スキップ</span></td><td>出力しない行。預け入れ・Wrap・承認など、資産の置き場所が変わるだけの操作です。</td><td>対応不要です。</td></tr>
-            </tbody>
-          </table>
-        </div>
-        <ul>
-          <li><strong>💴 の表示</strong>は、CSVで使う円価格です。「クリプタクトの時価で計算」はクリプタクトが持っている価格を使う行、「¥…/枚（自動）」はこのツールが付けた円価格です。</li>
-          <li><strong>⚠ 円価格を取得できませんでした</strong> の行は、既定でCSVに出しません。価格を確認して手入力するか、出力しないかを決めてください。</li>
-          <li><strong>🪙 トークン設定</strong>で、クリプタクトに無いトークン（カスタムコイン <code>USER-…</code>）か、対応コインかを選びます。</li>
-          <li><strong>📒 オープンポジション台帳</strong>で、LP・レンディングの残っている元本と、確定した損益を確認できます。</li>
-        </ul>
-
-        <h2>4. CSVをクリプタクトに取り込む</h2>
-        <ul>
-          <li>「CSVダウンロード」で出したファイルを、クリプタクトにカスタムファイルとして取り込みます。</li>
-          <li><strong>1か月ずつ取り込む</strong>と、未分類取引（残高不足など）が出たときに原因を探しやすくなります。</li>
-        </ul>
-
-        <h3>前年までを別の方法で申告済みの場合</h3>
-        <ul>
-          <li>今年の <code>1/1 00:00:00</code> に、前年末の残高を BUY（決済通貨 JPY、取得単価は前年の平均単価）で手入力します。前年の損益は変わりません。</li>
-          <li>前年末に借りていたコインは、BUY ではなく BORROW（価格は空欄）で入れます。借りた分に取得価格が付かないようにするためです。</li>
-          <li>LP やレンディングに預けていた分も、クリプタクト上は手元にあるものとして残高に含めます（差分計上のため）。</li>
-        </ul>
-
-        <h3>未分類取引が出たとき</h3>
-        <ul>
-          <li><strong>保有枚数以上の売却</strong>：前年末の残高の入力漏れ、要確認の行の出し忘れ、LP報酬などの細かい端数がよくある原因です。端数ならクリプタクトの解消ウィザードで取得単価を入れて追加できます。</li>
-          <li><strong>借入枚数以上の返却</strong>：完済したあとに残っていた利息だけを返した行は、LOSS（利息）にします。このツールは自動で LOSS にして出力します。</li>
-        </ul>
-
-        <h3>取得漏れのチェック（ℹ️ の表示）</h3>
-        <ul>
-          <li>取得のたびに、<strong>履歴から計算した FLR の残高</strong>と<strong>実際の残高</strong>を比べます。1 FLR 以上ずれていると、画面の上に ℹ️ で知らせます。</li>
-          <li><strong>計算のほうが少ない</strong>：エクスプローラー側のデータに欠けがあり、FLR の受け取りが一部出ていない可能性があります。エクスプローラーで最近の入金を確かめてください。</li>
-          <li><strong>計算のほうが多い</strong>：P チェーンへの移動（ステーキング）のように、エクスプローラーに出ない出金があるとこうなります。自分の資産の置き場所が変わっただけなら、損益には影響しません。</li>
-        </ul>
-      </div>
-      <aside class="doc-toc" aria-label="目次"></aside>
-    </div>
-  </div>
-
-  <!-- ===== 区分けの考え方 ===== -->
+  <!-- ===== 仕訳の考え方 (中を3つに切り替える。initPages の VIEWS) ===== -->
   <div class="page" id="page-concepts" hidden>
     <header class="hero">
       <div class="hero-in">
-        <h1 class="catch">区分けの考え方</h1>
+        <h1 class="catch">仕訳の考え方</h1>
         <p class="lead">損益が生まれる行だけを出す。資産の置き場所が変わるだけの操作は出さない。</p>
       </div>
     </header>
-    <div class="container doc-layout">
-      <div class="card panel doc">
-        <h2 id="services">対応サービスと取引の種類</h2>
-        <p>どのサービスの、どの取引に対応しているかの一覧です。<code>BONUS</code> などは CSV に書く種類です。細かい区分けは、下の「コメントの区分け一覧」の表で確認できます。</p>
-        <p class="note-box"><strong>ここに載っていることは、判定が正しいことを保証するものではありません。</strong>同じサービスでも、使い方や新しいコントラクトによっては、正しく区分けできないことがあります。出力した内容は必ずご自身で確認してください。くわしくは<a href="#disclaimer">免責事項</a>をご覧ください。</p>
-        <div class="svc-legend">
-          <span><span class="status-badge status-export">出力</span>CSV に出す</span>
-          <span><span class="status-badge status-skip">出力しない</span>スキップ・差分計上</span>
-          <span><span class="status-badge status-review">要確認</span>自分で種類を選ぶ</span>
-        </div>
-
-        <p>判定は、画面に出る名前ではなく、<strong>コントラクトのアドレス・関数・イベント（取引の記録）</strong>で行います。迷いやすいサービスには「判断基準」を付けました。共通の決まりは次のとおりです。</p>
+    <div class="container">
+      <nav class="subtabs" aria-label="仕訳の考え方の中の切り替え">
+        <a href="#rules" data-view="rules">基本のルール</a>
+        <a href="#services" data-view="services">対応サービス</a>
+        <a href="#labels" data-view="labels">コメント一覧</a>
+      </nav>
+      <div class="card panel doc" id="view-rules">
+        <h2>判定の決まり</h2>
+        <p>判定は、画面に出る名前ではなく、<strong>コントラクトのアドレス・関数・イベント（取引の記録）</strong>で行います。共通の決まりは次のとおりです。</p>
         <ul>
           <li><strong>Swap は、受け取る量が決まった時点</strong>で計上します。</li>
           <li><strong>比率が増えていくトークン（sFLR などの LST）は別のコイン</strong>なので Swap。<strong>中身と1対1の包みトークン（WFLR など）は同じコイン</strong>なので出力しません。</li>
           <li>預け入れは差分計上。<strong>元本を超えて戻った分だけ</strong>が BONUS です。</li>
           <li><strong>決め手が無い取引は推測せず、要確認</strong>にします。知らないコントラクトから受け取っただけの取引や、確認していない Vault がこれに当たります。</li>
         </ul>
-
-        <h3 class="svc-cat">Flare 本体</h3>
-        <div class="svc-grid">
-          <div class="svc-card">
-            <div class="svc-name">送受金<small>FLR・トークン</small></div>
-            <ul class="svc-rows">
-              <li><span>外部からの受け取り</span><span class="svc-pills"><span class="status-badge status-review">要確認</span></span></li>
-              <li><span>外部への送付</span><span class="svc-pills"><span class="status-badge status-review">要確認</span></span></li>
-              <li><span>登録ウォレット間の移動</span><span class="svc-pills"><span class="status-badge status-skip">スキップ</span></span></li>
-              <li><span>同じアドレスへの送付</span><span class="svc-pills"><span class="status-badge status-skip">スキップ</span></span></li>
-            </ul>
-            <p class="svc-why"><b>判断基準</b>送った相手が自分かどうかは、記録だけでは分かりません。登録したウォレット同士の移動だけを自動でスキップします。</p>
-            <button type="button" class="svc-go" data-go="lb-basic">区分けを見る ↓</button>
-          </div>
-          <div class="svc-card">
-            <div class="svc-name">Wrap・Unwrap<small>FLR ⇔ WFLR</small></div>
-            <ul class="svc-rows">
-              <li><span>Wrap / Unwrap</span><span class="svc-pills"><span class="status-badge status-skip">スキップ</span></span></li>
-            </ul>
-            <button type="button" class="svc-go" data-go="lb-basic">区分けを見る ↓</button>
-          </div>
-          <div class="svc-card">
-            <div class="svc-name">FTSO デリゲート・投票</div>
-            <ul class="svc-rows">
-              <li><span>FTSO へのデリゲート設定</span><span class="svc-pills"><span class="status-badge status-skip">スキップ</span></span></li>
-              <li><span>ガバナンス投票</span><span class="svc-pills"><span class="status-badge status-skip">スキップ</span></span></li>
-            </ul>
-            <button type="button" class="svc-go" data-go="lb-basic">区分けを見る ↓</button>
-          </div>
-          <div class="svc-card">
-            <div class="svc-name">報酬<small>デリゲート・FlareDrop・rFLR</small></div>
-            <ul class="svc-rows">
-              <li><span>デリゲート報酬（自動クレーム含む）</span><span class="svc-pills"><span class="status-badge status-export mono">BONUS</span></span></li>
-              <li><span>FlareDrop</span><span class="svc-pills"><span class="status-badge status-export mono">BONUS</span></span></li>
-              <li><span>P-chain ステーキング報酬</span><span class="svc-pills"><span class="status-badge status-export mono">BONUS</span></span></li>
-              <li><span>rFLR の受け取り</span><span class="svc-pills"><span class="status-badge status-skip">スキップ</span></span></li>
-              <li><span>rFLR を WFLR に変換</span><span class="svc-pills"><span class="status-badge status-export mono">BONUS</span></span></li>
-              <li><span>自動クレームの登録料</span><span class="svc-pills"><span class="status-badge status-export mono">DEFIFEE</span></span></li>
-              <li><span>全額戻ってきた登録料</span><span class="svc-pills"><span class="status-badge status-skip">スキップ</span></span></li>
-            </ul>
-            <p class="svc-why"><b>判断基準</b>報酬を配るコントラクトから届いた分だけを BONUS にします。rFLR は引き出すまで使えないので、WFLR に変えた時点の所得です。報酬の受取先が委任用アカウント（PDA）のときは、そのアドレスも自動で計算に加えます。</p>
-            <button type="button" class="svc-go" data-go="lb-reward">区分けを見る ↓</button>
-          </div>
-          <div class="svc-card">
-            <div class="svc-name">FAssets<small>FXRP</small></div>
-            <ul class="svc-rows">
-              <li><span>ミント・償還</span><span class="svc-pills"><span class="status-badge status-skip">スキップ</span></span></li>
-              <li><span>ミント予約・償還の手数料</span><span class="svc-pills"><span class="status-badge status-export mono">DEFIFEE</span></span></li>
-              <li><span>担保プールの預け入れ・引き出し</span><span class="svc-pills"><span class="status-badge status-skip">差分計上</span></span></li>
-              <li><span>プールのトークン（FCPT）</span><span class="svc-pills"><span class="status-badge status-skip">スキップ</span></span></li>
-              <li><span>プールの手数料分配</span><span class="svc-pills"><span class="status-badge status-export mono">BONUS</span></span></li>
-            </ul>
-            <p class="svc-why"><b>判断基準</b>FXRP は XRP と同じコインとして扱うので、ミントと償還では損益が出ません。</p>
-            <button type="button" class="svc-go" data-go="lb-fassets">区分けを見る ↓</button>
-          </div>
-          <div class="svc-card">
-            <div class="svc-name">Flare Smart Accounts</div>
-            <ul class="svc-rows">
-              <li><span>ミント・償還</span><span class="svc-pills"><span class="status-badge status-skip">スキップ</span></span></li>
-              <li><span>ミント・償還の手数料</span><span class="svc-pills"><span class="status-badge status-skip">スキップ</span></span></li>
-              <li><span>Vault で増えた分（引き出し時）</span><span class="svc-pills"><span class="status-badge status-export mono">BONUS</span></span></li>
-              <li><span>登録ウォレット間の移動</span><span class="svc-pills"><span class="status-badge status-skip">スキップ</span></span></li>
-            </ul>
-            <button type="button" class="svc-go" data-go="fassets">区分けを見る ↓</button>
-          </div>
-        </div>
-
-        <h3 class="svc-cat">DEX</h3>
-        <div class="svc-grid">
-          <div class="svc-card">
-            <div class="svc-name">SparkDEX</div>
-            <ul class="svc-rows">
-              <li><span>Swap</span><span class="svc-pills"><span class="status-badge status-export mono">SELL</span></span></li>
-              <li><span>LP の預け入れ・引き出し</span><span class="svc-pills"><span class="status-badge status-skip">差分計上</span></span></li>
-              <li><span>LP の差益</span><span class="svc-pills"><span class="status-badge status-export mono">BONUS</span></span></li>
-              <li><span>LP の差損</span><span class="svc-pills"><span class="status-badge status-export mono">LOSS</span></span></li>
-              <li><span>ICHI Vault の預け入れ・引き出し</span><span class="svc-pills"><span class="status-badge status-skip">差分計上</span></span></li>
-              <li><span>デリゲート報酬・V3 LP の手数料</span><span class="svc-pills"><span class="status-badge status-export mono">BONUS</span></span></li>
-            </ul>
-            <p class="svc-why"><b>判断基準</b>V3 の LP は、関数の名前ではなくイベントで分けます。流動性を減らした量が元本、それを超えて受け取った量が手数料（受け取った時に BONUS）です。</p>
-            <button type="button" class="svc-go" data-go="lb-lp">区分けを見る ↓</button>
-          </div>
-          <div class="svc-card">
-            <div class="svc-name">SparkDEX Perps<small>先物</small></div>
-            <ul class="svc-rows">
-              <li><span>決済の利益</span><span class="svc-pills"><span class="status-badge status-export mono">MARGINGAIN</span></span></li>
-              <li><span>決済の損失・清算</span><span class="svc-pills"><span class="status-badge status-export mono">MARGINLOSS</span></span></li>
-              <li><span>建てた時の手数料</span><span class="svc-pills"><span class="status-badge status-export mono">MARGINLOSS</span></span></li>
-              <li><span>注文の実行手数料（FLR）</span><span class="svc-pills"><span class="status-badge status-export mono">DEFIFEE</span></span></li>
-              <li><span>証拠金の出し入れ</span><span class="svc-pills"><span class="status-badge status-skip">スキップ</span></span></li>
-              <li><span>流動性の提供・引き出し</span><span class="svc-pills"><span class="status-badge status-skip">差分計上</span></span></li>
-            </ul>
-            <p class="svc-why"><b>判断基準</b>決済で確定した損益だけを計上します。決済手数料と資金調達料は引いた後の額です。清算は、失った証拠金の全額が損失です。含み損益は計上しません。</p>
-            <button type="button" class="svc-go" data-go="lb-perps">区分けを見る ↓</button>
-          </div>
-          <div class="svc-card">
-            <div class="svc-name">Flamix<small>先物</small></div>
-            <ul class="svc-rows">
-              <li><span>決済の利益</span><span class="svc-pills"><span class="status-badge status-export mono">MARGINGAIN</span></span></li>
-              <li><span>決済の損失・清算</span><span class="svc-pills"><span class="status-badge status-export mono">MARGINLOSS</span></span></li>
-              <li><span>証拠金の出し入れ</span><span class="svc-pills"><span class="status-badge status-skip">スキップ</span></span></li>
-              <li><span>チップ（engine_chip）の入出金</span><span class="svc-pills"><span class="status-badge status-skip">スキップ</span></span></li>
-              <li><span>流動性の提供・引き出し</span><span class="svc-pills"><span class="status-badge status-skip">差分計上</span></span></li>
-            </ul>
-            <p class="svc-why"><b>判断基準</b>「戻った額 − 預けた証拠金」が損益です。チップは預けた資産と1対1なので、元の資産として扱います。</p>
-            <button type="button" class="svc-go" data-go="lb-perps">区分けを見る ↓</button>
-          </div>
-          <div class="svc-card">
-            <div class="svc-name">BlazeSwap</div>
-            <ul class="svc-rows">
-              <li><span>Swap</span><span class="svc-pills"><span class="status-badge status-export mono">SELL</span></span></li>
-              <li><span>LP の預け入れ・引き出し</span><span class="svc-pills"><span class="status-badge status-skip">差分計上</span></span></li>
-              <li><span>LP の差益</span><span class="svc-pills"><span class="status-badge status-export mono">BONUS</span></span></li>
-              <li><span>LP の差損</span><span class="svc-pills"><span class="status-badge status-export mono">LOSS</span></span></li>
-              <li><span>デリゲート報酬・FlareDrop</span><span class="svc-pills"><span class="status-badge status-export mono">BONUS</span></span></li>
-            </ul>
-            <p class="svc-why"><b>判断基準</b>LP の報酬は、WFLR だけを受け取る取引を BONUS にします。別のトークンも一緒に戻るときは、LP の引き出しとして扱います。</p>
-            <button type="button" class="svc-go" data-go="lb-lp">区分けを見る ↓</button>
-          </div>
-          <div class="svc-card">
-            <div class="svc-name">Oxenflow</div>
-            <ul class="svc-rows">
-              <li><span>Swap</span><span class="svc-pills"><span class="status-badge status-export mono">SELL</span></span></li>
-              <li><span>Earn の預け入れ・引き出し</span><span class="svc-pills"><span class="status-badge status-skip">差分計上</span></span></li>
-            </ul>
-            <p class="svc-why"><b>判断基準</b>Earn の中身は Upshift と Monarq（MXRPY）の Vault で、後日の受け取りは中身の Vault から直接届きます。そのため同じ預け先として計算します。</p>
-            <button type="button" class="svc-go" data-go="lb-lend">区分けを見る ↓</button>
-          </div>
-          <div class="svc-card">
-            <div class="svc-name">LI.FI<small>交換・ブリッジの窓口</small></div>
-            <ul class="svc-rows">
-              <li><span>Swap</span><span class="svc-pills"><span class="status-badge status-export mono">SELL</span></span></li>
-              <li><span>別チェーンへの送付</span><span class="svc-pills"><span class="status-badge status-review">要確認</span></span></li>
-            </ul>
-            <p class="svc-why"><b>判断基準</b>ほかのアプリの中から使われることもある窓口です。交換してから別チェーンへ送る取引は、交換の分の計上が必要なので要確認にします。</p>
-            <button type="button" class="svc-go" data-go="lb-bridge">区分けを見る ↓</button>
-          </div>
-          <div class="svc-card">
-            <div class="svc-name">Enosys DEX</div>
-            <ul class="svc-rows">
-              <li><span>Swap</span><span class="svc-pills"><span class="status-badge status-export mono">SELL</span></span></li>
-              <li><span>LP の預け入れ・引き出し</span><span class="svc-pills"><span class="status-badge status-skip">差分計上</span></span></li>
-              <li><span>LP の差益</span><span class="svc-pills"><span class="status-badge status-export mono">BONUS</span></span></li>
-              <li><span>LP の差損</span><span class="svc-pills"><span class="status-badge status-export mono">LOSS</span></span></li>
-              <li><span>V3 LP の手数料</span><span class="svc-pills"><span class="status-badge status-export mono">BONUS</span></span></li>
-            </ul>
-            <p class="svc-why"><b>判断基準</b>V3 の LP は、関数の名前ではなくイベントで分けます。流動性を減らした量が元本、それを超えて受け取った量が手数料（受け取った時に BONUS）です。</p>
-            <button type="button" class="svc-go" data-go="lb-lp">区分けを見る ↓</button>
-          </div>
-          <div class="svc-card">
-            <div class="svc-name">Nexapia・LineHub<small>V3 の LP</small></div>
-            <ul class="svc-rows">
-              <li><span>Swap</span><span class="svc-pills"><span class="status-badge status-export mono">SELL</span></span></li>
-              <li><span>LP の預け入れ・引き出し</span><span class="svc-pills"><span class="status-badge status-skip">差分計上</span></span></li>
-              <li><span>LP の手数料・差益</span><span class="svc-pills"><span class="status-badge status-export mono">BONUS</span></span></li>
-              <li><span>LP の差損</span><span class="svc-pills"><span class="status-badge status-export mono">LOSS</span></span></li>
-            </ul>
-            <button type="button" class="svc-go" data-go="lb-lp">区分けを見る ↓</button>
-          </div>
-          <div class="svc-card">
-            <div class="svc-name">そのほかの DEX<small>OpenOcean・UniversalRouter など</small></div>
-            <ul class="svc-rows">
-              <li><span>Swap（DEX が分からない場合も）</span><span class="svc-pills"><span class="status-badge status-export mono">SELL</span></span></li>
-            </ul>
-            <button type="button" class="svc-go" data-go="lb-swap">区分けを見る ↓</button>
-          </div>
-          <div class="svc-card">
-            <div class="svc-name">ファーム<small>LP トークンなどを預けて報酬を得る</small></div>
-            <ul class="svc-rows">
-              <li><span>LP トークンの預け入れ・戻り</span><span class="svc-pills"><span class="status-badge status-skip">スキップ</span></span></li>
-              <li><span>LP 以外のトークンの預け入れ</span><span class="svc-pills"><span class="status-badge status-review">要確認</span></span></li>
-              <li><span>ファームからの引き出し</span><span class="svc-pills"><span class="status-badge status-review">要確認</span></span></li>
-              <li><span>確認済みのファームで、預けた分の戻り</span><span class="svc-pills"><span class="status-badge status-skip">スキップ</span></span></li>
-            </ul>
-            <p class="svc-why"><b>判断基準</b>確認済みのファーム・ロック先（Enosys、TheCellar、Raindex、Team Finance）は、預けた量までの戻りをスキップします。超えた分は報酬か交換か決められないので要確認です。</p>
-            <button type="button" class="svc-go" data-go="lb-lp">区分けを見る ↓</button>
-          </div>
-        </div>
-
-        <h3 class="svc-cat">レンディング・Vault</h3>
-        <div class="svc-grid">
-          <div class="svc-card">
-            <div class="svc-name">Kinetic</div>
-            <ul class="svc-rows">
-              <li><span>貸し出し・引き出し</span><span class="svc-pills"><span class="status-badge status-skip">差分計上</span></span></li>
-              <li><span>引き出しの超過分（差益）</span><span class="svc-pills"><span class="status-badge status-export mono">BONUS</span></span></li>
-              <li><span>借入</span><span class="svc-pills"><span class="status-badge status-export mono">BORROW</span></span></li>
-              <li><span>返済</span><span class="svc-pills"><span class="status-badge status-export mono">RETURN</span></span></li>
-              <li><span>利息（借入額を超えて返した分）</span><span class="svc-pills"><span class="status-badge status-export mono">LOSS</span></span></li>
-            </ul>
-            <p class="svc-why"><b>判断基準</b>kToken は預かり証なので、受け取っても交換にはしません。預けた FLR などを差分計上します。</p>
-            <button type="button" class="svc-go" data-go="lb-lend">区分けを見る ↓</button>
-          </div>
-          <div class="svc-card">
-            <div class="svc-name">Morpho<small>Mystic など</small></div>
-            <ul class="svc-rows">
-              <li><span>貸し出し・引き出し</span><span class="svc-pills"><span class="status-badge status-skip">差分計上</span></span></li>
-              <li><span>引き出しの超過分（差益）</span><span class="svc-pills"><span class="status-badge status-export mono">BONUS</span></span></li>
-              <li><span>借入</span><span class="svc-pills"><span class="status-badge status-export mono">BORROW</span></span></li>
-              <li><span>返済</span><span class="svc-pills"><span class="status-badge status-export mono">RETURN</span></span></li>
-              <li><span>利息（借入額を超えて返した分）</span><span class="svc-pills"><span class="status-badge status-export mono">LOSS</span></span></li>
-              <li><span>まとめ操作の中の Swap</span><span class="svc-pills"><span class="status-badge status-export mono">SELL</span></span></li>
-            </ul>
-            <p class="svc-why"><b>判断基準</b>レバレッジのように1つの取引で預け入れ・借入・交換をまとめて行うときは、イベントから1つずつに分けます。</p>
-            <button type="button" class="svc-go" data-go="lb-lend">区分けを見る ↓</button>
-          </div>
-          <div class="svc-card">
-            <div class="svc-name">Vault<small>確認済みのもの</small></div>
-            <ul class="svc-rows">
-              <li><span>Vault の預け入れ・引き出し</span><span class="svc-pills"><span class="status-badge status-skip">差分計上</span></span></li>
-              <li><span>増えた分（引き出し時）</span><span class="svc-pills"><span class="status-badge status-export mono">BONUS</span></span></li>
-              <li><span>戻らなかった元本</span><span class="svc-pills"><span class="status-badge status-export mono">LOSS</span></span></li>
-              <li><span>シェアトークンの受け取り・返却</span><span class="svc-pills"><span class="status-badge status-skip">スキップ</span></span></li>
-            </ul>
-            <p class="svc-why"><b>判断基準</b>対象：Upshift（earnXRP・EarnFLR）、MXRPY、Oxenflow の Earn、More Markets、Accumora、Bizantine、StratEx、Clearpool、Lodestar、Teralend、Spectra MetaVault。ここに無い Vault は要確認です。後日受け取る方式の Vault は、残りがまだ届くかもしれないので差損を自動では出しません。</p>
-            <button type="button" class="svc-go" data-go="lb-lend">区分けを見る ↓</button>
-          </div>
-          <div class="svc-card">
-            <div class="svc-name">Enosys Loans<small>CDP</small></div>
-            <ul class="svc-rows">
-              <li><span>CDP の借入</span><span class="svc-pills"><span class="status-badge status-export mono">BORROW</span></span></li>
-              <li><span>CDP の返済</span><span class="svc-pills"><span class="status-badge status-export mono">RETURN</span></span></li>
-              <li><span>担保・ガス補償の出し入れ</span><span class="svc-pills"><span class="status-badge status-skip">スキップ</span></span></li>
-              <li><span>Stability Pool の預け入れ・引き出し</span><span class="svc-pills"><span class="status-badge status-skip">差分計上</span></span></li>
-              <li><span>Stability Pool の利回り</span><span class="svc-pills"><span class="status-badge status-export mono">BONUS</span></span></li>
-              <li><span>清算で受け取った担保</span><span class="svc-pills"><span class="status-badge status-export mono">BONUS</span></span></li>
-              <li><span>清算で使われた CDP</span><span class="svc-pills"><span class="status-badge status-export mono">LOSS</span></span></li>
-            </ul>
-            <p class="svc-why"><b>判断基準</b>担保は種類（ブランチ）ごとに分けて管理します。清算された後に残った担保の受け取りは、清算で失った分と合わせて判断が要るので要確認です。</p>
-            <button type="button" class="svc-go" data-go="lb-cdp">区分けを見る ↓</button>
-          </div>
-        </div>
-
-        <h3 class="svc-cat">リキッドステーキング</h3>
-        <p class="svc-note">別のコインへの交換として扱います。CSV では、ステークは受け取った LST の BUY、アンステークは渡した LST の SELL と書きます。DEX で LST を売買した場合も同じ書き方です。</p>
-        <div class="svc-grid">
-          <div class="svc-card">
-            <div class="svc-name">Sceptre<small>sFLR</small></div>
-            <ul class="svc-rows">
-              <li><span>Stake（FLR → sFLR）</span><span class="svc-pills"><span class="status-badge status-export mono">BUY</span></span></li>
-              <li><span>すぐ受け取る Unstake（sFLR → FLR）</span><span class="svc-pills"><span class="status-badge status-export mono">SELL</span></span></li>
-              <li><span>アンステークの申請・取り消し</span><span class="svc-pills"><span class="status-badge status-skip">スキップ</span></span></li>
-              <li><span>申請後の受け取り（sFLR → FLR）</span><span class="svc-pills"><span class="status-badge status-export mono">SELL</span></span></li>
-            </ul>
-            <p class="svc-why"><b>判断基準</b>申請した時点では、受け取る FLR の量が決まっていません。待機後に受け取った時の量で Swap にします。</p>
-            <button type="button" class="svc-go" data-go="lb-swap">区分けを見る ↓</button>
-          </div>
-          <div class="svc-card">
-            <div class="svc-name">SparkDEX<small>stFLR</small></div>
-            <ul class="svc-rows">
-              <li><span>Mint（FLR → stFLR）</span><span class="svc-pills"><span class="status-badge status-export mono">BUY</span></span></li>
-              <li><span>Burn（stFLR → FLR）</span><span class="svc-pills"><span class="status-badge status-export mono">SELL</span></span></li>
-              <li><span>アンステークの申請（stFLR → FLR）</span><span class="svc-pills"><span class="status-badge status-export mono">SELL</span></span></li>
-              <li><span>申請の手数料</span><span class="svc-pills"><span class="status-badge status-export mono">LOSS</span></span></li>
-              <li><span>申請した FLR の受け取り</span><span class="svc-pills"><span class="status-badge status-skip">スキップ</span></span></li>
-            </ul>
-            <p class="svc-why"><b>判断基準</b>申請した時点で、受け取る FLR の量が決まります。そのため申請の時に Swap、後日の受け取りは出力しません。</p>
-            <button type="button" class="svc-go" data-go="lb-swap">区分けを見る ↓</button>
-          </div>
-          <div class="svc-card">
-            <div class="svc-name">Firelight<small>stXRP</small></div>
-            <ul class="svc-rows">
-              <li><span>Stake（FXRP → stXRP）</span><span class="svc-pills"><span class="status-badge status-export mono">BUY</span></span></li>
-              <li><span>アンステークの申請</span><span class="svc-pills"><span class="status-badge status-skip">スキップ</span></span></li>
-              <li><span>待機後の受け取り（stXRP → FXRP）</span><span class="svc-pills"><span class="status-badge status-export mono">SELL</span></span></li>
-            </ul>
-            <p class="svc-why"><b>判断基準</b>待っている間に、補償の支払いで受取量が減ることがあります。そのため、ウォレットで受け取った時の量で Swap にします。申請した stXRP とは期間の番号で組にします。</p>
-            <button type="button" class="svc-go" data-go="lb-swap">区分けを見る ↓</button>
-          </div>
-          <div class="svc-card">
-            <div class="svc-name">Dinero<small>flrETH</small></div>
-            <ul class="svc-rows">
-              <li><span>Stake（WETH → flrETH）</span><span class="svc-pills"><span class="status-badge status-export mono">BUY</span></span></li>
-              <li><span>Unstake（flrETH → WETH）</span><span class="svc-pills"><span class="status-badge status-export mono">SELL</span></span></li>
-              <li><span>flrETH ⇔ rflrETH</span><span class="svc-pills"><span class="status-badge status-export mono">REBRAND</span></span></li>
-            </ul>
-            <p class="svc-why"><b>判断基準</b>flrETH と rflrETH は同じ持ち分の形を変えるだけなので、損益を出さず、取得原価を引き継ぎます。</p>
-            <button type="button" class="svc-go" data-go="lb-swap">区分けを見る ↓</button>
-          </div>
-          <div class="svc-card">
-            <div class="svc-name">そのほかの LST<small>cKOBAN・hpFLR・xBOOST・Cyclo</small></div>
-            <ul class="svc-rows">
-              <li><span>発行・償還</span><span class="svc-pills"><span class="status-badge status-export mono">BUY</span><span class="status-badge status-export mono">SELL</span></span></li>
-            </ul>
-            <p class="svc-why"><b>判断基準</b>持っているだけで比率が増える、または価格が別に動くトークンなので、別のコインとの Swap にします。Cyclo は税務上の扱いが定まっていません。</p>
-            <button type="button" class="svc-go" data-go="lb-swap">区分けを見る ↓</button>
-          </div>
-          <div class="svc-card">
-            <div class="svc-name">包みトークン<small>WFLR・sw-sFLR・wBANK</small></div>
-            <ul class="svc-rows">
-              <li><span>包む・戻す</span><span class="svc-pills"><span class="status-badge status-skip">スキップ</span></span></li>
-              <li><span>wBANK の手数料（1%）</span><span class="svc-pills"><span class="status-badge status-export mono">LOSS</span></span></li>
-            </ul>
-            <p class="svc-why"><b>判断基準</b>中身と1対1で交換できるので、同じコインとして扱います。</p>
-            <button type="button" class="svc-go" data-go="lb-basic">区分けを見る ↓</button>
-          </div>
-        </div>
-
-        <h3 class="svc-cat">ブリッジ</h3>
-        <div class="svc-grid">
-          <div class="svc-card">
-            <div class="svc-name">Stargate・OFT</div>
-            <ul class="svc-rows">
-              <li><span>ブリッジ手数料</span><span class="svc-pills"><span class="status-badge status-export mono">SENDFEE</span></span></li>
-              <li><span>別チェーンへの送付</span><span class="svc-pills"><span class="status-badge status-review">要確認</span></span></li>
-              <li><span>別チェーンからの着金</span><span class="svc-pills"><span class="status-badge status-review">要確認</span></span></li>
-              <li><span>同じトークンで戻った往復</span><span class="svc-pills"><span class="status-badge status-skip">スキップ</span></span></li>
-              <li><span>往復で減った分</span><span class="svc-pills"><span class="status-badge status-export mono">SENDFEE</span></span></li>
-              <li><span>別のトークンで戻った往復</span><span class="svc-pills"><span class="status-badge status-export mono">SELL</span></span></li>
-            </ul>
-            <button type="button" class="svc-go" data-go="lb-bridge">区分けを見る ↓</button>
-          </div>
-        </div>
-
-        <h3 class="svc-cat">そのほか</h3>
-        <div class="svc-grid">
-          <div class="svc-card">
-            <div class="svc-name">SPRK<small>xSPRK</small></div>
-            <ul class="svc-rows">
-              <li><span>xSPRK との変換・ステーキング</span><span class="svc-pills"><span class="status-badge status-skip">スキップ</span></span></li>
-              <li><span>ステーキング報酬</span><span class="svc-pills"><span class="status-badge status-export mono">BONUS</span></span></li>
-              <li><span>早期に戻したときのペナルティ</span><span class="svc-pills"><span class="status-badge status-export mono">LOSS</span></span></li>
-            </ul>
-            <button type="button" class="svc-go" data-go="lb-other">区分けを見る ↓</button>
-          </div>
-          <div class="svc-card">
-            <div class="svc-name">Kii<small>JOULE</small></div>
-            <ul class="svc-rows">
-              <li><span>Stake・Redeem の申請・取り消し</span><span class="svc-pills"><span class="status-badge status-skip">スキップ</span></span></li>
-              <li><span>ステーキング報酬</span><span class="svc-pills"><span class="status-badge status-export mono">BONUS</span></span></li>
-            </ul>
-            <button type="button" class="svc-go" data-go="lb-other">区分けを見る ↓</button>
-          </div>
-          <div class="svc-card">
-            <div class="svc-name">DaoFlare</div>
-            <ul class="svc-rows">
-              <li><span>DFLR の焼却</span><span class="svc-pills"><span class="status-badge status-skip">スキップ</span></span></li>
-              <li><span>HLN 報酬</span><span class="svc-pills"><span class="status-badge status-export mono">BONUS</span></span></li>
-            </ul>
-            <button type="button" class="svc-go" data-go="lb-other">区分けを見る ↓</button>
-          </div>
-          <div class="svc-card">
-            <div class="svc-name">FlareBank<small>BANK</small></div>
-            <ul class="svc-rows">
-              <li><span>BANK の購入</span><span class="svc-pills"><span class="status-badge status-export mono">BUY</span></span></li>
-              <li><span>BANK の売却</span><span class="svc-pills"><span class="status-badge status-export mono">SELL</span></span></li>
-              <li><span>売却代金の受け取り</span><span class="svc-pills"><span class="status-badge status-skip">スキップ</span></span></li>
-              <li><span>配当（WFLR）</span><span class="svc-pills"><span class="status-badge status-export mono">BONUS</span></span></li>
-            </ul>
-            <p class="svc-why"><b>判断基準</b>売却は、代金が決まる売却の時点で計上します。後で引き出した WFLR のうち、売却代金を超えた分が配当です。</p>
-            <button type="button" class="svc-go" data-go="lb-other">区分けを見る ↓</button>
-          </div>
-          <div class="svc-card">
-            <div class="svc-name">Spectra<small>PT</small></div>
-            <ul class="svc-rows">
-              <li><span>固定利回りの預け入れ・引き出し</span><span class="svc-pills"><span class="status-badge status-skip">差分計上</span></span></li>
-              <li><span>原資産 → IBT の変換</span><span class="svc-pills"><span class="status-badge status-export mono">SELL</span></span></li>
-              <li><span>PT の受け取り・返却</span><span class="svc-pills"><span class="status-badge status-skip">スキップ</span></span></li>
-              <li><span>YT・SPT の売買</span><span class="svc-pills"><span class="status-badge status-review">要確認</span></span></li>
-            </ul>
-            <p class="svc-why"><b>判断基準</b>YT（利回りだけの権利）は税務上の扱いが定まっていないので、自動では決めません。</p>
-            <button type="button" class="svc-go" data-go="lb-lend">区分けを見る ↓</button>
-          </div>
-          <div class="svc-card">
-            <div class="svc-name">NFT の売却代金</div>
-            <ul class="svc-rows">
-              <li><span>offer を受けた代金の受け取り</span><span class="svc-pills"><span class="status-badge status-review">要確認</span></span></li>
-            </ul>
-            <button type="button" class="svc-go" data-go="lb-reward">区分けを見る ↓</button>
-          </div>
-        </div>
-
-        <h3 class="svc-cat" id="svc-unsupported">対応していないサービス</h3>
-        <p>次のものは、このツールだけでは正しく計算できません。使ったことがある場合は、ご自身で確認して計上してください。</p>
-        <div class="svc-grid">
-          <div class="svc-card">
-            <div class="svc-name">Derive<small>オプション・Perps</small></div>
-            <ul class="svc-rows">
-              <li><span>証拠金（FXRP）の出し入れ</span><span class="svc-pills"><span class="status-badge status-skip">スキップ</span></span></li>
-              <li><span>預けた量を超えて戻った分</span><span class="svc-pills"><span class="status-badge status-review">要確認</span></span></li>
-              <li><span>オプション・Perps の損益</span><span class="svc-pills"><span class="status-badge status-review">対象外</span></span></li>
-            </ul>
-            <p class="svc-why"><b>判断基準</b>証拠金は自分の口座への移動なので、損益にしません。オプションの損益は Flare の外で、USDC で決まります。ウォレットの履歴には出てこないので、Derive の取引履歴から別に計上してください。</p>
-          </div>
-          <div class="svc-card">
-            <div class="svc-name">Merkl<small>報酬の配布</small></div>
-            <ul class="svc-rows">
-              <li><span>報酬の受け取り</span><span class="svc-pills"><span class="status-badge status-review">要確認</span></span></li>
-            </ul>
-            <p class="svc-why"><b>判断基準</b>Flare での受け取り例を確認できていないため、自動で BONUS にはしません。</p>
-          </div>
-          <div class="svc-card">
-            <div class="svc-name">Rubic<small>交換・ブリッジの窓口</small></div>
-            <ul class="svc-rows">
-              <li><span>Rubic からの取引</span><span class="svc-pills"><span class="status-badge status-review">保証なし</span></span></li>
-            </ul>
-            <p class="svc-why"><b>判断基準</b>Flare での専用コントラクトを確認できていません。実際に通った先が対応済みのサービスなら、そのサービスの取引として判定します。</p>
-          </div>
-        </div>
 
         <h2>基本の扱い</h2>
         <div class="table-wrapper">
@@ -1756,31 +1303,435 @@
         </ol>
 
         <p class="note-box">Cyclo（cysFLR）や Spectra（PT）などは Swap として出していますが、税務上の扱いが定まっていない取引です。ご自身で判断してください。</p>
-
-        <h2 id="tokens">対応トークンとクリプタクトの対応</h2>
-        <p>Flare のトークンを、クリプタクトの対応コインリストと<strong>コントラクトのアドレス</strong>で照合した表です（2026年12月24日時点）。名前が同じだけの別のコインは、対応コインとして扱いません。USDC.e・WETH・KII は、Flare のアドレスがリストに無いので、同じ価値のコインとして対応させています。</p>
-        <div class="table-wrapper">
-          <table>
-            <thead><tr><th>Flare での名前</th><th>CSVでの表記</th><th>クリプタクトでの扱い</th><th>価格データの期間</th><th style="min-width: 260px;">メモ</th></tr></thead>
-            <tbody id="tokenGuideBody"></tbody>
-          </table>
+      </div>
+      <div class="card panel doc" id="view-services" hidden>
+        <h2>対応サービスと取引の種類</h2>
+        <p>どのサービスの、どの取引に対応しているかの一覧です。<code>BONUS</code> などは CSV に書く種類です。迷いやすいサービスには「判断基準」を付けました。</p>
+        <p class="note-box"><strong>ここに載っていることは、判定が正しいことを保証するものではありません。</strong>同じサービスでも、使い方や新しいコントラクトによっては、正しく区分けできないことがあります。出力した内容は必ずご自身で確認してください。くわしくは<a href="#disclaimer">免責事項</a>をご覧ください。</p>
+        <div class="svc-legend">
+          <span><span class="status-badge status-export">出力</span>CSV に出す</span>
+          <span><span class="status-badge status-skip">出力しない</span>スキップ・差分計上</span>
+          <span><span class="status-badge status-review">要確認</span>自分で種類を選ぶ</span>
         </div>
-        <ul>
-          <li><strong>この表に無いトークン</strong>は、カスタムコイン <code>USER-…</code> として出力します。扱いは「トークン設定」で変えられます。</li>
-          <li><strong>価格データの期間の外</strong>にある取引は、クリプタクトが時価を付けられないことがあります。取り込んだあとに確認してください。</li>
-          <li>LP や Vault の預かり証（kSFLR・earnXRP・PT など）はクリプタクトにありませんが、差分計上のサービスでは出力しないので、登録は不要です。</li>
-        </ul>
 
-        <h2 id="labels">コメントの区分け一覧</h2>
+        <div class="lb-filter">
+          <input type="text" id="svcFilter" placeholder="サービスを探す（例: SparkDEX、Vault、BONUS）" aria-label="サービスを探す" autocomplete="off" spellcheck="false">
+          <button type="button" class="x" id="svcFilterClear" aria-label="絞り込みを解除" hidden>×</button>
+        </div>
+        <div class="chips" id="svcChips" role="group" aria-label="サービスの種類"></div>
+        <p class="lb-none" id="svcNone" hidden>該当するサービスはありません</p>
+
+        <h3 class="svc-cat">Flare 本体</h3>
+        <div class="svc-grid">
+          <div class="svc-card">
+            <div class="svc-name">送受金<small>FLR・トークン</small></div>
+            <ul class="svc-rows">
+              <li><span>外部からの受け取り</span><span class="svc-pills"><span class="status-badge status-review">要確認</span></span></li>
+              <li><span>外部への送付</span><span class="svc-pills"><span class="status-badge status-review">要確認</span></span></li>
+              <li><span>登録ウォレット間の移動</span><span class="svc-pills"><span class="status-badge status-skip">スキップ</span></span></li>
+              <li><span>同じアドレスへの送付</span><span class="svc-pills"><span class="status-badge status-skip">スキップ</span></span></li>
+            </ul>
+            <p class="svc-why"><b>判断基準</b>送った相手が自分かどうかは、記録だけでは分かりません。登録したウォレット同士の移動だけを自動でスキップします。</p>
+            <button type="button" class="svc-go" data-go="lb-basic">コメントの意味を見る →</button>
+          </div>
+          <div class="svc-card">
+            <div class="svc-name">Wrap・Unwrap<small>FLR ⇔ WFLR</small></div>
+            <ul class="svc-rows">
+              <li><span>Wrap / Unwrap</span><span class="svc-pills"><span class="status-badge status-skip">スキップ</span></span></li>
+            </ul>
+            <button type="button" class="svc-go" data-go="lb-basic">コメントの意味を見る →</button>
+          </div>
+          <div class="svc-card">
+            <div class="svc-name">FTSO デリゲート・投票</div>
+            <ul class="svc-rows">
+              <li><span>FTSO へのデリゲート設定</span><span class="svc-pills"><span class="status-badge status-skip">スキップ</span></span></li>
+              <li><span>ガバナンス投票</span><span class="svc-pills"><span class="status-badge status-skip">スキップ</span></span></li>
+            </ul>
+            <button type="button" class="svc-go" data-go="lb-basic">コメントの意味を見る →</button>
+          </div>
+          <div class="svc-card">
+            <div class="svc-name">報酬<small>デリゲート・FlareDrop・rFLR</small></div>
+            <ul class="svc-rows">
+              <li><span>デリゲート報酬（自動クレーム含む）</span><span class="svc-pills"><span class="status-badge status-export mono">BONUS</span></span></li>
+              <li><span>FlareDrop</span><span class="svc-pills"><span class="status-badge status-export mono">BONUS</span></span></li>
+              <li><span>P-chain ステーキング報酬</span><span class="svc-pills"><span class="status-badge status-export mono">BONUS</span></span></li>
+              <li><span>rFLR の受け取り</span><span class="svc-pills"><span class="status-badge status-skip">スキップ</span></span></li>
+              <li><span>rFLR を WFLR に変換</span><span class="svc-pills"><span class="status-badge status-export mono">BONUS</span></span></li>
+              <li><span>自動クレームの登録料</span><span class="svc-pills"><span class="status-badge status-export mono">DEFIFEE</span></span></li>
+              <li><span>全額戻ってきた登録料</span><span class="svc-pills"><span class="status-badge status-skip">スキップ</span></span></li>
+            </ul>
+            <p class="svc-why"><b>判断基準</b>報酬を配るコントラクトから届いた分だけを BONUS にします。rFLR は引き出すまで使えないので、WFLR に変えた時点の所得です。報酬の受取先が委任用アカウント（PDA）のときは、そのアドレスも自動で計算に加えます。</p>
+            <button type="button" class="svc-go" data-go="lb-reward">コメントの意味を見る →</button>
+          </div>
+          <div class="svc-card">
+            <div class="svc-name">FAssets<small>FXRP</small></div>
+            <ul class="svc-rows">
+              <li><span>ミント・償還</span><span class="svc-pills"><span class="status-badge status-skip">スキップ</span></span></li>
+              <li><span>ミント予約・償還の手数料</span><span class="svc-pills"><span class="status-badge status-export mono">DEFIFEE</span></span></li>
+              <li><span>担保プールの預け入れ・引き出し</span><span class="svc-pills"><span class="status-badge status-skip">差分計上</span></span></li>
+              <li><span>プールのトークン（FCPT）</span><span class="svc-pills"><span class="status-badge status-skip">スキップ</span></span></li>
+              <li><span>プールの手数料分配</span><span class="svc-pills"><span class="status-badge status-export mono">BONUS</span></span></li>
+            </ul>
+            <p class="svc-why"><b>判断基準</b>FXRP は XRP と同じコインとして扱うので、ミントと償還では損益が出ません。</p>
+            <button type="button" class="svc-go" data-go="lb-fassets">コメントの意味を見る →</button>
+          </div>
+          <div class="svc-card">
+            <div class="svc-name">Flare Smart Accounts</div>
+            <ul class="svc-rows">
+              <li><span>ミント・償還</span><span class="svc-pills"><span class="status-badge status-skip">スキップ</span></span></li>
+              <li><span>ミント・償還の手数料</span><span class="svc-pills"><span class="status-badge status-skip">スキップ</span></span></li>
+              <li><span>Vault で増えた分（引き出し時）</span><span class="svc-pills"><span class="status-badge status-export mono">BONUS</span></span></li>
+              <li><span>登録ウォレット間の移動</span><span class="svc-pills"><span class="status-badge status-skip">スキップ</span></span></li>
+            </ul>
+            <button type="button" class="svc-go" data-go="fassets">くわしい説明を見る →</button>
+          </div>
+        </div>
+
+        <h3 class="svc-cat">DEX</h3>
+        <div class="svc-grid">
+          <div class="svc-card">
+            <div class="svc-name">SparkDEX</div>
+            <ul class="svc-rows">
+              <li><span>Swap</span><span class="svc-pills"><span class="status-badge status-export mono">SELL</span></span></li>
+              <li><span>LP の預け入れ・引き出し</span><span class="svc-pills"><span class="status-badge status-skip">差分計上</span></span></li>
+              <li><span>LP の差益</span><span class="svc-pills"><span class="status-badge status-export mono">BONUS</span></span></li>
+              <li><span>LP の差損</span><span class="svc-pills"><span class="status-badge status-export mono">LOSS</span></span></li>
+              <li><span>ICHI Vault の預け入れ・引き出し</span><span class="svc-pills"><span class="status-badge status-skip">差分計上</span></span></li>
+              <li><span>デリゲート報酬・V3 LP の手数料</span><span class="svc-pills"><span class="status-badge status-export mono">BONUS</span></span></li>
+            </ul>
+            <p class="svc-why"><b>判断基準</b>V3 の LP は、関数の名前ではなくイベントで分けます。流動性を減らした量が元本、それを超えて受け取った量が手数料（受け取った時に BONUS）です。</p>
+            <button type="button" class="svc-go" data-go="lb-lp">コメントの意味を見る →</button>
+          </div>
+          <div class="svc-card">
+            <div class="svc-name">SparkDEX Perps<small>先物</small></div>
+            <ul class="svc-rows">
+              <li><span>決済の利益</span><span class="svc-pills"><span class="status-badge status-export mono">MARGINGAIN</span></span></li>
+              <li><span>決済の損失・清算</span><span class="svc-pills"><span class="status-badge status-export mono">MARGINLOSS</span></span></li>
+              <li><span>建てた時の手数料</span><span class="svc-pills"><span class="status-badge status-export mono">MARGINLOSS</span></span></li>
+              <li><span>注文の実行手数料（FLR）</span><span class="svc-pills"><span class="status-badge status-export mono">DEFIFEE</span></span></li>
+              <li><span>証拠金の出し入れ</span><span class="svc-pills"><span class="status-badge status-skip">スキップ</span></span></li>
+              <li><span>流動性の提供・引き出し</span><span class="svc-pills"><span class="status-badge status-skip">差分計上</span></span></li>
+            </ul>
+            <p class="svc-why"><b>判断基準</b>決済で確定した損益だけを計上します。決済手数料と資金調達料は引いた後の額です。清算は、失った証拠金の全額が損失です。含み損益は計上しません。</p>
+            <button type="button" class="svc-go" data-go="lb-perps">コメントの意味を見る →</button>
+          </div>
+          <div class="svc-card">
+            <div class="svc-name">Flamix<small>先物</small></div>
+            <ul class="svc-rows">
+              <li><span>決済の利益</span><span class="svc-pills"><span class="status-badge status-export mono">MARGINGAIN</span></span></li>
+              <li><span>決済の損失・清算</span><span class="svc-pills"><span class="status-badge status-export mono">MARGINLOSS</span></span></li>
+              <li><span>証拠金の出し入れ</span><span class="svc-pills"><span class="status-badge status-skip">スキップ</span></span></li>
+              <li><span>チップ（engine_chip）の入出金</span><span class="svc-pills"><span class="status-badge status-skip">スキップ</span></span></li>
+              <li><span>流動性の提供・引き出し</span><span class="svc-pills"><span class="status-badge status-skip">差分計上</span></span></li>
+            </ul>
+            <p class="svc-why"><b>判断基準</b>「戻った額 − 預けた証拠金」が損益です。チップは預けた資産と1対1なので、元の資産として扱います。</p>
+            <button type="button" class="svc-go" data-go="lb-perps">コメントの意味を見る →</button>
+          </div>
+          <div class="svc-card">
+            <div class="svc-name">BlazeSwap</div>
+            <ul class="svc-rows">
+              <li><span>Swap</span><span class="svc-pills"><span class="status-badge status-export mono">SELL</span></span></li>
+              <li><span>LP の預け入れ・引き出し</span><span class="svc-pills"><span class="status-badge status-skip">差分計上</span></span></li>
+              <li><span>LP の差益</span><span class="svc-pills"><span class="status-badge status-export mono">BONUS</span></span></li>
+              <li><span>LP の差損</span><span class="svc-pills"><span class="status-badge status-export mono">LOSS</span></span></li>
+              <li><span>デリゲート報酬・FlareDrop</span><span class="svc-pills"><span class="status-badge status-export mono">BONUS</span></span></li>
+            </ul>
+            <p class="svc-why"><b>判断基準</b>LP の報酬は、WFLR だけを受け取る取引を BONUS にします。別のトークンも一緒に戻るときは、LP の引き出しとして扱います。</p>
+            <button type="button" class="svc-go" data-go="lb-lp">コメントの意味を見る →</button>
+          </div>
+          <div class="svc-card">
+            <div class="svc-name">Oxenflow</div>
+            <ul class="svc-rows">
+              <li><span>Swap</span><span class="svc-pills"><span class="status-badge status-export mono">SELL</span></span></li>
+              <li><span>Earn の預け入れ・引き出し</span><span class="svc-pills"><span class="status-badge status-skip">差分計上</span></span></li>
+            </ul>
+            <p class="svc-why"><b>判断基準</b>Earn の中身は Upshift と Monarq（MXRPY）の Vault で、後日の受け取りは中身の Vault から直接届きます。そのため同じ預け先として計算します。</p>
+            <button type="button" class="svc-go" data-go="lb-lend">コメントの意味を見る →</button>
+          </div>
+          <div class="svc-card">
+            <div class="svc-name">LI.FI<small>交換・ブリッジの窓口</small></div>
+            <ul class="svc-rows">
+              <li><span>Swap</span><span class="svc-pills"><span class="status-badge status-export mono">SELL</span></span></li>
+              <li><span>別チェーンへの送付</span><span class="svc-pills"><span class="status-badge status-review">要確認</span></span></li>
+            </ul>
+            <p class="svc-why"><b>判断基準</b>ほかのアプリの中から使われることもある窓口です。交換してから別チェーンへ送る取引は、交換の分の計上が必要なので要確認にします。</p>
+            <button type="button" class="svc-go" data-go="lb-bridge">コメントの意味を見る →</button>
+          </div>
+          <div class="svc-card">
+            <div class="svc-name">Enosys DEX</div>
+            <ul class="svc-rows">
+              <li><span>Swap</span><span class="svc-pills"><span class="status-badge status-export mono">SELL</span></span></li>
+              <li><span>LP の預け入れ・引き出し</span><span class="svc-pills"><span class="status-badge status-skip">差分計上</span></span></li>
+              <li><span>LP の差益</span><span class="svc-pills"><span class="status-badge status-export mono">BONUS</span></span></li>
+              <li><span>LP の差損</span><span class="svc-pills"><span class="status-badge status-export mono">LOSS</span></span></li>
+              <li><span>V3 LP の手数料</span><span class="svc-pills"><span class="status-badge status-export mono">BONUS</span></span></li>
+            </ul>
+            <p class="svc-why"><b>判断基準</b>V3 の LP は、関数の名前ではなくイベントで分けます。流動性を減らした量が元本、それを超えて受け取った量が手数料（受け取った時に BONUS）です。</p>
+            <button type="button" class="svc-go" data-go="lb-lp">コメントの意味を見る →</button>
+          </div>
+          <div class="svc-card">
+            <div class="svc-name">Nexapia・LineHub<small>V3 の LP</small></div>
+            <ul class="svc-rows">
+              <li><span>Swap</span><span class="svc-pills"><span class="status-badge status-export mono">SELL</span></span></li>
+              <li><span>LP の預け入れ・引き出し</span><span class="svc-pills"><span class="status-badge status-skip">差分計上</span></span></li>
+              <li><span>LP の手数料・差益</span><span class="svc-pills"><span class="status-badge status-export mono">BONUS</span></span></li>
+              <li><span>LP の差損</span><span class="svc-pills"><span class="status-badge status-export mono">LOSS</span></span></li>
+            </ul>
+            <button type="button" class="svc-go" data-go="lb-lp">コメントの意味を見る →</button>
+          </div>
+          <div class="svc-card">
+            <div class="svc-name">そのほかの DEX<small>OpenOcean・UniversalRouter など</small></div>
+            <ul class="svc-rows">
+              <li><span>Swap（DEX が分からない場合も）</span><span class="svc-pills"><span class="status-badge status-export mono">SELL</span></span></li>
+            </ul>
+            <button type="button" class="svc-go" data-go="lb-swap">コメントの意味を見る →</button>
+          </div>
+          <div class="svc-card">
+            <div class="svc-name">ファーム<small>LP トークンなどを預けて報酬を得る</small></div>
+            <ul class="svc-rows">
+              <li><span>LP トークンの預け入れ・戻り</span><span class="svc-pills"><span class="status-badge status-skip">スキップ</span></span></li>
+              <li><span>LP 以外のトークンの預け入れ</span><span class="svc-pills"><span class="status-badge status-review">要確認</span></span></li>
+              <li><span>ファームからの引き出し</span><span class="svc-pills"><span class="status-badge status-review">要確認</span></span></li>
+              <li><span>確認済みのファームで、預けた分の戻り</span><span class="svc-pills"><span class="status-badge status-skip">スキップ</span></span></li>
+            </ul>
+            <p class="svc-why"><b>判断基準</b>確認済みのファーム・ロック先（Enosys、TheCellar、Raindex、Team Finance）は、預けた量までの戻りをスキップします。超えた分は報酬か交換か決められないので要確認です。</p>
+            <button type="button" class="svc-go" data-go="lb-lp">コメントの意味を見る →</button>
+          </div>
+        </div>
+
+        <h3 class="svc-cat">レンディング・Vault</h3>
+        <div class="svc-grid">
+          <div class="svc-card">
+            <div class="svc-name">Kinetic</div>
+            <ul class="svc-rows">
+              <li><span>貸し出し・引き出し</span><span class="svc-pills"><span class="status-badge status-skip">差分計上</span></span></li>
+              <li><span>引き出しの超過分（差益）</span><span class="svc-pills"><span class="status-badge status-export mono">BONUS</span></span></li>
+              <li><span>借入</span><span class="svc-pills"><span class="status-badge status-export mono">BORROW</span></span></li>
+              <li><span>返済</span><span class="svc-pills"><span class="status-badge status-export mono">RETURN</span></span></li>
+              <li><span>利息（借入額を超えて返した分）</span><span class="svc-pills"><span class="status-badge status-export mono">LOSS</span></span></li>
+            </ul>
+            <p class="svc-why"><b>判断基準</b>kToken は預かり証なので、受け取っても交換にはしません。預けた FLR などを差分計上します。</p>
+            <button type="button" class="svc-go" data-go="lb-lend">コメントの意味を見る →</button>
+          </div>
+          <div class="svc-card">
+            <div class="svc-name">Morpho<small>Mystic など</small></div>
+            <ul class="svc-rows">
+              <li><span>貸し出し・引き出し</span><span class="svc-pills"><span class="status-badge status-skip">差分計上</span></span></li>
+              <li><span>引き出しの超過分（差益）</span><span class="svc-pills"><span class="status-badge status-export mono">BONUS</span></span></li>
+              <li><span>借入</span><span class="svc-pills"><span class="status-badge status-export mono">BORROW</span></span></li>
+              <li><span>返済</span><span class="svc-pills"><span class="status-badge status-export mono">RETURN</span></span></li>
+              <li><span>利息（借入額を超えて返した分）</span><span class="svc-pills"><span class="status-badge status-export mono">LOSS</span></span></li>
+              <li><span>まとめ操作の中の Swap</span><span class="svc-pills"><span class="status-badge status-export mono">SELL</span></span></li>
+            </ul>
+            <p class="svc-why"><b>判断基準</b>レバレッジのように1つの取引で預け入れ・借入・交換をまとめて行うときは、イベントから1つずつに分けます。</p>
+            <button type="button" class="svc-go" data-go="lb-lend">コメントの意味を見る →</button>
+          </div>
+          <div class="svc-card">
+            <div class="svc-name">Vault<small>確認済みのもの</small></div>
+            <ul class="svc-rows">
+              <li><span>Vault の預け入れ・引き出し</span><span class="svc-pills"><span class="status-badge status-skip">差分計上</span></span></li>
+              <li><span>増えた分（引き出し時）</span><span class="svc-pills"><span class="status-badge status-export mono">BONUS</span></span></li>
+              <li><span>戻らなかった元本</span><span class="svc-pills"><span class="status-badge status-export mono">LOSS</span></span></li>
+              <li><span>シェアトークンの受け取り・返却</span><span class="svc-pills"><span class="status-badge status-skip">スキップ</span></span></li>
+            </ul>
+            <p class="svc-why"><b>判断基準</b>対象：Upshift（earnXRP・EarnFLR）、MXRPY、Oxenflow の Earn、More Markets、Accumora、Bizantine、StratEx、Clearpool、Lodestar、Teralend、Spectra MetaVault。ここに無い Vault は要確認です。後日受け取る方式の Vault は、残りがまだ届くかもしれないので差損を自動では出しません。</p>
+            <button type="button" class="svc-go" data-go="lb-lend">コメントの意味を見る →</button>
+          </div>
+          <div class="svc-card">
+            <div class="svc-name">Enosys Loans<small>CDP</small></div>
+            <ul class="svc-rows">
+              <li><span>CDP の借入</span><span class="svc-pills"><span class="status-badge status-export mono">BORROW</span></span></li>
+              <li><span>CDP の返済</span><span class="svc-pills"><span class="status-badge status-export mono">RETURN</span></span></li>
+              <li><span>担保・ガス補償の出し入れ</span><span class="svc-pills"><span class="status-badge status-skip">スキップ</span></span></li>
+              <li><span>Stability Pool の預け入れ・引き出し</span><span class="svc-pills"><span class="status-badge status-skip">差分計上</span></span></li>
+              <li><span>Stability Pool の利回り</span><span class="svc-pills"><span class="status-badge status-export mono">BONUS</span></span></li>
+              <li><span>清算で受け取った担保</span><span class="svc-pills"><span class="status-badge status-export mono">BONUS</span></span></li>
+              <li><span>清算で使われた CDP</span><span class="svc-pills"><span class="status-badge status-export mono">LOSS</span></span></li>
+            </ul>
+            <p class="svc-why"><b>判断基準</b>担保は種類（ブランチ）ごとに分けて管理します。清算された後に残った担保の受け取りは、清算で失った分と合わせて判断が要るので要確認です。</p>
+            <button type="button" class="svc-go" data-go="lb-cdp">コメントの意味を見る →</button>
+          </div>
+        </div>
+
+        <h3 class="svc-cat">リキッドステーキング</h3>
+        <p class="svc-note">別のコインへの交換として扱います。CSV では、ステークは受け取った LST の BUY、アンステークは渡した LST の SELL と書きます。DEX で LST を売買した場合も同じ書き方です。</p>
+        <div class="svc-grid">
+          <div class="svc-card">
+            <div class="svc-name">Sceptre<small>sFLR</small></div>
+            <ul class="svc-rows">
+              <li><span>Stake（FLR → sFLR）</span><span class="svc-pills"><span class="status-badge status-export mono">BUY</span></span></li>
+              <li><span>すぐ受け取る Unstake（sFLR → FLR）</span><span class="svc-pills"><span class="status-badge status-export mono">SELL</span></span></li>
+              <li><span>アンステークの申請・取り消し</span><span class="svc-pills"><span class="status-badge status-skip">スキップ</span></span></li>
+              <li><span>申請後の受け取り（sFLR → FLR）</span><span class="svc-pills"><span class="status-badge status-export mono">SELL</span></span></li>
+            </ul>
+            <p class="svc-why"><b>判断基準</b>申請した時点では、受け取る FLR の量が決まっていません。待機後に受け取った時の量で Swap にします。</p>
+            <button type="button" class="svc-go" data-go="lb-swap">コメントの意味を見る →</button>
+          </div>
+          <div class="svc-card">
+            <div class="svc-name">SparkDEX<small>stFLR</small></div>
+            <ul class="svc-rows">
+              <li><span>Mint（FLR → stFLR）</span><span class="svc-pills"><span class="status-badge status-export mono">BUY</span></span></li>
+              <li><span>Burn（stFLR → FLR）</span><span class="svc-pills"><span class="status-badge status-export mono">SELL</span></span></li>
+              <li><span>アンステークの申請（stFLR → FLR）</span><span class="svc-pills"><span class="status-badge status-export mono">SELL</span></span></li>
+              <li><span>申請の手数料</span><span class="svc-pills"><span class="status-badge status-export mono">LOSS</span></span></li>
+              <li><span>申請した FLR の受け取り</span><span class="svc-pills"><span class="status-badge status-skip">スキップ</span></span></li>
+            </ul>
+            <p class="svc-why"><b>判断基準</b>申請した時点で、受け取る FLR の量が決まります。そのため申請の時に Swap、後日の受け取りは出力しません。</p>
+            <button type="button" class="svc-go" data-go="lb-swap">コメントの意味を見る →</button>
+          </div>
+          <div class="svc-card">
+            <div class="svc-name">Firelight<small>stXRP</small></div>
+            <ul class="svc-rows">
+              <li><span>Stake（FXRP → stXRP）</span><span class="svc-pills"><span class="status-badge status-export mono">BUY</span></span></li>
+              <li><span>アンステークの申請</span><span class="svc-pills"><span class="status-badge status-skip">スキップ</span></span></li>
+              <li><span>待機後の受け取り（stXRP → FXRP）</span><span class="svc-pills"><span class="status-badge status-export mono">SELL</span></span></li>
+            </ul>
+            <p class="svc-why"><b>判断基準</b>待っている間に、補償の支払いで受取量が減ることがあります。そのため、ウォレットで受け取った時の量で Swap にします。申請した stXRP とは期間の番号で組にします。</p>
+            <button type="button" class="svc-go" data-go="lb-swap">コメントの意味を見る →</button>
+          </div>
+          <div class="svc-card">
+            <div class="svc-name">Dinero<small>flrETH</small></div>
+            <ul class="svc-rows">
+              <li><span>Stake（WETH → flrETH）</span><span class="svc-pills"><span class="status-badge status-export mono">BUY</span></span></li>
+              <li><span>Unstake（flrETH → WETH）</span><span class="svc-pills"><span class="status-badge status-export mono">SELL</span></span></li>
+              <li><span>flrETH ⇔ rflrETH</span><span class="svc-pills"><span class="status-badge status-export mono">REBRAND</span></span></li>
+            </ul>
+            <p class="svc-why"><b>判断基準</b>flrETH と rflrETH は同じ持ち分の形を変えるだけなので、損益を出さず、取得原価を引き継ぎます。</p>
+            <button type="button" class="svc-go" data-go="lb-swap">コメントの意味を見る →</button>
+          </div>
+          <div class="svc-card">
+            <div class="svc-name">そのほかの LST<small>cKOBAN・hpFLR・xBOOST・Cyclo</small></div>
+            <ul class="svc-rows">
+              <li><span>発行・償還</span><span class="svc-pills"><span class="status-badge status-export mono">BUY</span><span class="status-badge status-export mono">SELL</span></span></li>
+            </ul>
+            <p class="svc-why"><b>判断基準</b>持っているだけで比率が増える、または価格が別に動くトークンなので、別のコインとの Swap にします。Cyclo は税務上の扱いが定まっていません。</p>
+            <button type="button" class="svc-go" data-go="lb-swap">コメントの意味を見る →</button>
+          </div>
+          <div class="svc-card">
+            <div class="svc-name">包みトークン<small>WFLR・sw-sFLR・wBANK</small></div>
+            <ul class="svc-rows">
+              <li><span>包む・戻す</span><span class="svc-pills"><span class="status-badge status-skip">スキップ</span></span></li>
+              <li><span>wBANK の手数料（1%）</span><span class="svc-pills"><span class="status-badge status-export mono">LOSS</span></span></li>
+            </ul>
+            <p class="svc-why"><b>判断基準</b>中身と1対1で交換できるので、同じコインとして扱います。</p>
+            <button type="button" class="svc-go" data-go="lb-basic">コメントの意味を見る →</button>
+          </div>
+        </div>
+
+        <h3 class="svc-cat">ブリッジ</h3>
+        <div class="svc-grid">
+          <div class="svc-card">
+            <div class="svc-name">Stargate・OFT</div>
+            <ul class="svc-rows">
+              <li><span>ブリッジ手数料</span><span class="svc-pills"><span class="status-badge status-export mono">SENDFEE</span></span></li>
+              <li><span>別チェーンへの送付</span><span class="svc-pills"><span class="status-badge status-review">要確認</span></span></li>
+              <li><span>別チェーンからの着金</span><span class="svc-pills"><span class="status-badge status-review">要確認</span></span></li>
+              <li><span>同じトークンで戻った往復</span><span class="svc-pills"><span class="status-badge status-skip">スキップ</span></span></li>
+              <li><span>往復で減った分</span><span class="svc-pills"><span class="status-badge status-export mono">SENDFEE</span></span></li>
+              <li><span>別のトークンで戻った往復</span><span class="svc-pills"><span class="status-badge status-export mono">SELL</span></span></li>
+            </ul>
+            <button type="button" class="svc-go" data-go="lb-bridge">コメントの意味を見る →</button>
+          </div>
+        </div>
+
+        <h3 class="svc-cat">そのほか</h3>
+        <div class="svc-grid">
+          <div class="svc-card">
+            <div class="svc-name">SPRK<small>xSPRK</small></div>
+            <ul class="svc-rows">
+              <li><span>xSPRK との変換・ステーキング</span><span class="svc-pills"><span class="status-badge status-skip">スキップ</span></span></li>
+              <li><span>ステーキング報酬</span><span class="svc-pills"><span class="status-badge status-export mono">BONUS</span></span></li>
+              <li><span>早期に戻したときのペナルティ</span><span class="svc-pills"><span class="status-badge status-export mono">LOSS</span></span></li>
+            </ul>
+            <button type="button" class="svc-go" data-go="lb-other">コメントの意味を見る →</button>
+          </div>
+          <div class="svc-card">
+            <div class="svc-name">Kii<small>JOULE</small></div>
+            <ul class="svc-rows">
+              <li><span>Stake・Redeem の申請・取り消し</span><span class="svc-pills"><span class="status-badge status-skip">スキップ</span></span></li>
+              <li><span>ステーキング報酬</span><span class="svc-pills"><span class="status-badge status-export mono">BONUS</span></span></li>
+            </ul>
+            <button type="button" class="svc-go" data-go="lb-other">コメントの意味を見る →</button>
+          </div>
+          <div class="svc-card">
+            <div class="svc-name">DaoFlare</div>
+            <ul class="svc-rows">
+              <li><span>DFLR の焼却</span><span class="svc-pills"><span class="status-badge status-skip">スキップ</span></span></li>
+              <li><span>HLN 報酬</span><span class="svc-pills"><span class="status-badge status-export mono">BONUS</span></span></li>
+            </ul>
+            <button type="button" class="svc-go" data-go="lb-other">コメントの意味を見る →</button>
+          </div>
+          <div class="svc-card">
+            <div class="svc-name">FlareBank<small>BANK</small></div>
+            <ul class="svc-rows">
+              <li><span>BANK の購入</span><span class="svc-pills"><span class="status-badge status-export mono">BUY</span></span></li>
+              <li><span>BANK の売却</span><span class="svc-pills"><span class="status-badge status-export mono">SELL</span></span></li>
+              <li><span>売却代金の受け取り</span><span class="svc-pills"><span class="status-badge status-skip">スキップ</span></span></li>
+              <li><span>配当（WFLR）</span><span class="svc-pills"><span class="status-badge status-export mono">BONUS</span></span></li>
+            </ul>
+            <p class="svc-why"><b>判断基準</b>売却は、代金が決まる売却の時点で計上します。後で引き出した WFLR のうち、売却代金を超えた分が配当です。</p>
+            <button type="button" class="svc-go" data-go="lb-other">コメントの意味を見る →</button>
+          </div>
+          <div class="svc-card">
+            <div class="svc-name">Spectra<small>PT</small></div>
+            <ul class="svc-rows">
+              <li><span>固定利回りの預け入れ・引き出し</span><span class="svc-pills"><span class="status-badge status-skip">差分計上</span></span></li>
+              <li><span>原資産 → IBT の変換</span><span class="svc-pills"><span class="status-badge status-export mono">SELL</span></span></li>
+              <li><span>PT の受け取り・返却</span><span class="svc-pills"><span class="status-badge status-skip">スキップ</span></span></li>
+              <li><span>YT・SPT の売買</span><span class="svc-pills"><span class="status-badge status-review">要確認</span></span></li>
+            </ul>
+            <p class="svc-why"><b>判断基準</b>YT（利回りだけの権利）は税務上の扱いが定まっていないので、自動では決めません。</p>
+            <button type="button" class="svc-go" data-go="lb-lend">コメントの意味を見る →</button>
+          </div>
+          <div class="svc-card">
+            <div class="svc-name">NFT の売却代金</div>
+            <ul class="svc-rows">
+              <li><span>offer を受けた代金の受け取り</span><span class="svc-pills"><span class="status-badge status-review">要確認</span></span></li>
+            </ul>
+            <button type="button" class="svc-go" data-go="lb-reward">コメントの意味を見る →</button>
+          </div>
+        </div>
+
+        <h3 class="svc-cat" id="svc-unsupported">対応していないサービス</h3>
+        <p>次のものは、このツールだけでは正しく計算できません。使ったことがある場合は、ご自身で確認して計上してください。</p>
+        <div class="svc-grid">
+          <div class="svc-card">
+            <div class="svc-name">Derive<small>オプション・Perps</small></div>
+            <ul class="svc-rows">
+              <li><span>証拠金（FXRP）の出し入れ</span><span class="svc-pills"><span class="status-badge status-skip">スキップ</span></span></li>
+              <li><span>預けた量を超えて戻った分</span><span class="svc-pills"><span class="status-badge status-review">要確認</span></span></li>
+              <li><span>オプション・Perps の損益</span><span class="svc-pills"><span class="status-badge status-review">対象外</span></span></li>
+            </ul>
+            <p class="svc-why"><b>判断基準</b>証拠金は自分の口座への移動なので、損益にしません。オプションの損益は Flare の外で、USDC で決まります。ウォレットの履歴には出てこないので、Derive の取引履歴から別に計上してください。</p>
+          </div>
+          <div class="svc-card">
+            <div class="svc-name">Merkl<small>報酬の配布</small></div>
+            <ul class="svc-rows">
+              <li><span>報酬の受け取り</span><span class="svc-pills"><span class="status-badge status-review">要確認</span></span></li>
+            </ul>
+            <p class="svc-why"><b>判断基準</b>Flare での受け取り例を確認できていないため、自動で BONUS にはしません。</p>
+          </div>
+          <div class="svc-card">
+            <div class="svc-name">Rubic<small>交換・ブリッジの窓口</small></div>
+            <ul class="svc-rows">
+              <li><span>Rubic からの取引</span><span class="svc-pills"><span class="status-badge status-review">保証なし</span></span></li>
+            </ul>
+            <p class="svc-why"><b>判断基準</b>Flare での専用コントラクトを確認できていません。実際に通った先が対応済みのサービスなら、そのサービスの取引として判定します。</p>
+          </div>
+        </div>
+      </div>
+      <div class="card panel doc" id="view-labels" hidden>
+        <h2>コメント一覧</h2>
         <p>一覧のコメント欄に出る <code>[大項目] 中項目</code> の意味です。<code>{トークン}</code> <code>{DEX}</code> などには実際の名前が入ります。「CSV」は出力される種類と、既定の扱い（出力・スキップ・要確認）です。</p>
         <p>コメントの末尾に付く語：<strong>差益</strong>＝元本を超えて戻った分（BONUS）、<strong>差損</strong>＝戻らなかった元本（LOSS）、<strong>利息</strong>＝借入額を超えて返した分（LOSS）、<strong>（自分のアドレス間）</strong>＝登録ウォレット同士の移動（スキップ）。</p>
         <div class="lb-filter">
-          <input type="text" id="lbFilter" placeholder="区分けを絞り込む（例: Kinetic、BONUS、要確認）" aria-label="区分けを絞り込む" autocomplete="off" spellcheck="false">
+          <input type="text" id="lbFilter" placeholder="コメントを探す（例: Kinetic、BONUS、要確認）" aria-label="コメントを探す" autocomplete="off" spellcheck="false">
           <button type="button" class="x" id="lbFilterClear" aria-label="絞り込みを解除" hidden>×</button>
         </div>
+        <div class="chips" id="lbChips" role="group" aria-label="コメントの種類"></div>
         <p class="lb-none" id="lbNone" hidden>該当する区分けはありません</p>
 
-        <h3 id="lb-basic">【Transfer】【Wrap】【GasFee】ほか 基本の操作</h3>
+        <h3 id="lb-basic" data-short="基本">【Transfer】【Wrap】【GasFee】ほか 基本の操作</h3>
         <div class="table-wrapper"><table>
           <thead><tr><th>区分け</th><th>CSV</th><th>意味</th></tr></thead>
           <tbody>
@@ -1796,7 +1747,7 @@
           </tbody>
         </table></div>
 
-        <h3 id="lb-reward">【Delegate】【FLR Staking】【rFLR】ほか 報酬</h3>
+        <h3 id="lb-reward" data-short="報酬">【Delegate】【FLR Staking】【rFLR】ほか 報酬</h3>
         <div class="table-wrapper"><table>
           <thead><tr><th>区分け</th><th>CSV</th><th>意味</th></tr></thead>
           <tbody>
@@ -1821,7 +1772,7 @@
           </tbody>
         </table></div>
 
-        <h3 id="lb-swap">【DEX】【sFLR Staking】ほか Swap・リキッドステーキング</h3>
+        <h3 id="lb-swap" data-short="Swap・LST">【DEX】【sFLR Staking】ほか Swap・リキッドステーキング</h3>
         <div class="table-wrapper"><table>
           <thead><tr><th>区分け</th><th>CSV</th><th>意味</th></tr></thead>
           <tbody>
@@ -1845,7 +1796,7 @@
           </tbody>
         </table></div>
 
-        <h3 id="lb-lp">【{DEX}】【ICHI Vault】【Farm】 LP</h3>
+        <h3 id="lb-lp" data-short="LP">【{DEX}】【ICHI Vault】【Farm】 LP</h3>
         <div class="table-wrapper"><table>
           <thead><tr><th>区分け</th><th>CSV</th><th>意味</th></tr></thead>
           <tbody>
@@ -1860,7 +1811,7 @@
           </tbody>
         </table></div>
 
-        <h3 id="lb-lend">【Kinetic】【Morpho】【Upshift】ほか レンディング・Vault</h3>
+        <h3 id="lb-lend" data-short="レンディング・Vault">【Kinetic】【Morpho】【Upshift】ほか レンディング・Vault</h3>
         <div class="table-wrapper"><table>
           <thead><tr><th>区分け</th><th>CSV</th><th>意味</th></tr></thead>
           <tbody>
@@ -1878,7 +1829,7 @@
           </tbody>
         </table></div>
 
-        <h3 id="lb-perps">【SparkDEX Perps】【Flamix】 先物</h3>
+        <h3 id="lb-perps" data-short="先物">【SparkDEX Perps】【Flamix】 先物</h3>
         <div class="table-wrapper"><table>
           <thead><tr><th>区分け</th><th>CSV</th><th>意味</th></tr></thead>
           <tbody>
@@ -1894,7 +1845,7 @@
           </tbody>
         </table></div>
 
-        <h3 id="lb-cdp">【Enosys Loans】 CDP の借入・Stability Pool</h3>
+        <h3 id="lb-cdp" data-short="CDP">【Enosys Loans】 CDP の借入・Stability Pool</h3>
         <div class="table-wrapper"><table>
           <thead><tr><th>区分け</th><th>CSV</th><th>意味</th></tr></thead>
           <tbody>
@@ -1909,7 +1860,7 @@
           </tbody>
         </table></div>
 
-        <h3 id="lb-fassets">【FAssets】【FAssets Pool】 FXRP</h3>
+        <h3 id="lb-fassets" data-short="FXRP">【FAssets】【FAssets Pool】 FXRP</h3>
         <div class="table-wrapper"><table>
           <thead><tr><th>区分け</th><th>CSV</th><th>意味</th></tr></thead>
           <tbody>
@@ -1922,7 +1873,7 @@
           </tbody>
         </table></div>
 
-        <h3 id="lb-bridge">【Bridge】【Bridge/Mint】 ブリッジ</h3>
+        <h3 id="lb-bridge" data-short="ブリッジ">【Bridge】【Bridge/Mint】 ブリッジ</h3>
         <div class="table-wrapper"><table>
           <thead><tr><th>区分け</th><th>CSV</th><th>意味</th></tr></thead>
           <tbody>
@@ -1935,7 +1886,7 @@
           </tbody>
         </table></div>
 
-        <h3 id="lb-other">【SPRK Staking】【Kii】【FlareBank】【DaoFlare】 その他のトークン</h3>
+        <h3 id="lb-other" data-short="その他">【SPRK Staking】【Kii】【FlareBank】【DaoFlare】 その他のトークン</h3>
         <div class="table-wrapper"><table>
           <thead><tr><th>区分け</th><th>CSV</th><th>意味</th></tr></thead>
           <tbody>
@@ -1951,6 +1902,142 @@
             <tr><td>【DaoFlare】Claim HLN</td><td>BONUS・出力</td><td>毎月の HLN 報酬</td></tr>
           </tbody>
         </table></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== 対応トークン ===== -->
+  <div class="page" id="page-tokens" hidden>
+    <header class="hero">
+      <div class="hero-in">
+        <h1 class="catch">対応トークン</h1>
+        <p class="lead">Flare のトークンを、クリプタクトのどのコインとして CSV に書くかの一覧です。</p>
+      </div>
+    </header>
+    <div class="container">
+      <div class="card panel doc">
+        <h2>クリプタクトでの扱い</h2>
+        <div class="chips" id="tokChips" role="group" aria-label="クリプタクトでの扱い"></div>
+        <div class="table-wrapper">
+          <table>
+            <thead><tr><th>Flare での名前</th><th>CSVでの表記</th><th>クリプタクトでの扱い</th><th>価格データの期間</th><th style="min-width: 260px;">メモ</th></tr></thead>
+            <tbody id="tokenGuideBody"></tbody>
+          </table>
+        </div>
+        <p>2026年12月24日に、クリプタクトの対応コインリストと<strong>コントラクトのアドレス</strong>で照合しました。名前が同じだけの別のコインは、対応コインとして扱いません。USDC.e・WETH・KII は Flare のアドレスがリストに無いので、同じ価値のコインとして対応させています。</p>
+
+        <h2>3つの扱いの違い</h2>
+        <div class="table-wrapper">
+          <table>
+            <thead><tr><th>扱い</th><th>CSVでの書き方</th><th>円価格</th></tr></thead>
+            <tbody>
+              <tr><td>対応コイン・価格あり</td><td>コインの名前（例：<code>USDT0</code>）</td><td>クリプタクトの時価</td></tr>
+              <tr><td>対応コイン・価格なし</td><td>コインの名前（例：<code>SFLR</code>）</td><td>このツールが付けます</td></tr>
+              <tr><td>カスタム（USER-）</td><td><code>USER-</code> を付けた名前（例：<code>USER-STXRP</code>）。クリプタクトに無いトークンです</td><td>このツールが付けます</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <ul>
+          <li><strong>表に無いトークン</strong>は、自動でカスタム（<code>USER-…</code>）になります。</li>
+          <li><strong>価格データの期間の外</strong>にある取引は、クリプタクトが時価を付けられないことがあります。取り込んだあとに確認してください。</li>
+          <li>LP や Vault の預かり証（kSFLR・earnXRP・PT など）は、差分計上のサービスでは出力しないので、登録は不要です。</li>
+        </ul>
+
+        <h2>扱いを自分で変えるには</h2>
+        <p>ふだんは変える必要はありません。クリプタクトが新しいコインに対応したときや、スパムのトークンを出力したくないときに使います。</p>
+        <ol>
+          <li>「計算」のページで取引を取得します。</li>
+          <li>集計の下に出る「🪙 トークン設定」を押して開きます。</li>
+          <li>トークンの行の「クリプタクトでの扱い」を選び直します。スパムは「SCAM」にすると出力しません。</li>
+        </ol>
+        <p class="note-box"><strong>過去に取り込んだトークンの扱いを変えるときは注意してください。</strong><code>USER-〇〇</code> で取り込んだものを別の名前に変えると、クリプタクトでは別のコインになり、残高が分かれます。過去の分も同じ名前で入れ直してください。</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== 使い方 ===== -->
+  <div class="page" id="page-guide" hidden>
+    <header class="hero">
+      <div class="hero-in">
+        <h1 class="catch">使い方</h1>
+        <p class="lead">ウォレットを登録して取得 → 一覧を確認 → CSVをクリプタクトに取り込む、の流れです。</p>
+      </div>
+    </header>
+    <div class="container doc-layout">
+      <div class="card panel doc">
+        <h2>1. ウォレットを登録する</h2>
+        <ul>
+          <li>名前とアドレスを登録します（最大20件、このブラウザに保存）。<strong>Flare Smart Accounts のアドレスも一緒に登録</strong>してください。</li>
+          <li>登録したアドレスはすべて同じ持ち主として扱います。アドレス間の移動は送金として、CSVには出しません。</li>
+          <li>「💾 ウォレットをファイルに保存」で、ウォレット・トークン設定・アドレス帳を別のブラウザやPCに引っ越せます。</li>
+        </ul>
+
+        <h2>2. 取引を取得する</h2>
+        <ul>
+          <li>開始日・終了日は<strong>CSVに出す期間の絞り込み</strong>です。計算は常に全履歴が対象です（LP・貸付の元本を過去の預入から計算するため。初回の取得は数分かかります）。</li>
+          <li>取得するのは公開されている取引履歴だけです。秘密鍵や署名は使いません。</li>
+          <li>2回目からは、<strong>履歴ファイル</strong>を使うと数秒〜数十秒で終わります（下の手順）。</li>
+        </ul>
+
+        <h3>履歴ファイルの使い方（2回目から速くする）</h3>
+        <p>取得した履歴をファイルに保存しておくと、次回は新しい取引だけを取りに行きます。計算はこれまでどおり全履歴で行うので、結果は変わりません。</p>
+        <ol>
+          <li><strong>初回は、そのまま取得</strong>：何も読み込まずに「取引を取得する」を押します（全履歴の取得なので数分かかります）。</li>
+          <li><strong>保存する</strong>：終わると集計の上に帯が出ます。「💾 最新の履歴ファイルを保存」を押して、<code>flare_history_年月日.json.gz</code> を PC に保存します。</li>
+          <li><strong>次回は、読み込んでから取得</strong>：「📂 履歴ファイルを読み込む」で保存したファイルを選び、「取引を取得する」を押します。</li>
+          <li><strong>また保存する</strong>：取得が終わったら、もう一度「💾 最新の履歴ファイルを保存」を押します。次回はこの新しいファイルを使います。</li>
+        </ol>
+        <ul>
+          <li><strong>読み込むと、予定が出ます</strong>：ファイル名の下に、ウォレットごとに「どこまで保存済みか」と「続きだけ取得するか、全履歴を取得するか」が出ます。履歴ファイルは、あればいつも読み込んでください（使えないファイルのときは、自動で全履歴を取得します）。</li>
+          <li><strong>ファイルは常に1つ</strong>です。登録した全ウォレットの分が1つに入ります。新しいファイルを保存したら、古いファイルは捨てて大丈夫です。</li>
+          <li><strong>ウォレットを追加したとき</strong>も、同じファイルを読み込んで取得します。追加したウォレットだけ全履歴を取り、同じファイルに入ります。</li>
+          <li><strong>全履歴を取り直す</strong>：ファイルを読み込むと出るチェックです。入れて取得すると、ファイルを使わずに最初から取り直します。申告の前などの節目や、ℹ️ の表示が出たときに使います。取り直したあとは、履歴ファイルとの違いも調べて、帯でお知らせします。</li>
+          <li><strong>スマホで使う場合</strong>：履歴ファイルは使わず、何も読み込まずに取得してください（毎回、全履歴の取得になります）。ファイルの保存・読み込みと、クリプタクトへの CSV の取り込みは PC での利用を想定しています。</li>
+        </ul>
+
+        <h2>3. 一覧を確認する</h2>
+        <div class="table-wrapper">
+          <table>
+            <thead><tr><th>状態</th><th>意味</th><th>すること</th></tr></thead>
+            <tbody>
+              <tr><td><span class="status-badge status-export">出力</span></td><td>出力対象。損益に関わる行です。</td><td>基本はそのままで大丈夫です。</td></tr>
+              <tr><td><span class="status-badge status-review">要確認</span></td><td>要確認。外部アドレスとの送受金など、ツールだけでは判断できない行です。円価格を取得できなかった出力対象の行（「⚠ 円価格を取得できませんでした」）もここに入ります。</td><td>自分の別ウォレットや取引所との移動なら、アドレス帳で相手を「自分」に登録すると送金扱いになります。売買・受け取りなら種類を選んでチェックを入れます。円価格が無い行は、単価を調べて CSV に入れるか、クリプタクトの修正画面で入力します。</td></tr>
+              <tr><td><span class="status-badge status-skip">スキップ</span></td><td>出力しない行。預け入れ・Wrap・承認など、資産の置き場所が変わるだけの操作です。</td><td>対応不要です。</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <ul>
+          <li><strong>💴 の表示</strong>は、CSVで使う円価格です。「クリプタクトの時価で計算」はクリプタクトが持っている価格を使う行、「¥…/枚（自動）」はこのツールが付けた円価格です。</li>
+          <li><strong>⚠ 円価格を取得できませんでした</strong> の行は、既定でCSVに出しません。価格を確認して手入力するか、出力しないかを決めてください。</li>
+          <li><strong>🪙 トークン設定</strong>で、クリプタクトに無いトークン（カスタムコイン <code>USER-…</code>）か、対応コインかを選びます（<a href="#tokens">対応トークン</a>）。</li>
+          <li><strong>📒 オープンポジション台帳</strong>で、LP・レンディングの残っている元本と、確定した損益を確認できます。</li>
+        </ul>
+
+        <h2>4. CSVをクリプタクトに取り込む</h2>
+        <ul>
+          <li>「CSVダウンロード」で出したファイルを、クリプタクトにカスタムファイルとして取り込みます。</li>
+          <li><strong>1か月ずつ取り込む</strong>と、未分類取引（残高不足など）が出たときに原因を探しやすくなります。</li>
+        </ul>
+
+        <h3>前年までを別の方法で申告済みの場合</h3>
+        <ul>
+          <li>今年の <code>1/1 00:00:00</code> に、前年末の残高を BUY（決済通貨 JPY、取得単価は前年の平均単価）で手入力します。前年の損益は変わりません。</li>
+          <li>前年末に借りていたコインは、BUY ではなく BORROW（価格は空欄）で入れます。借りた分に取得価格が付かないようにするためです。</li>
+          <li>LP やレンディングに預けていた分も、クリプタクト上は手元にあるものとして残高に含めます（差分計上のため）。</li>
+        </ul>
+
+        <h3>未分類取引が出たとき</h3>
+        <ul>
+          <li><strong>保有枚数以上の売却</strong>：前年末の残高の入力漏れ、要確認の行の出し忘れ、LP報酬などの細かい端数がよくある原因です。端数ならクリプタクトの解消ウィザードで取得単価を入れて追加できます。</li>
+          <li><strong>借入枚数以上の返却</strong>：完済したあとに残っていた利息だけを返した行は、LOSS（利息）にします。このツールは自動で LOSS にして出力します。</li>
+        </ul>
+
+        <h3>取得漏れのチェック（ℹ️ の表示）</h3>
+        <ul>
+          <li>取得のたびに、<strong>履歴から計算した FLR の残高</strong>と<strong>実際の残高</strong>を比べます。1 FLR 以上ずれていると、画面の上に ℹ️ で知らせます。</li>
+          <li><strong>計算のほうが少ない</strong>：エクスプローラー側のデータに欠けがあり、FLR の受け取りが一部出ていない可能性があります。エクスプローラーで最近の入金を確かめてください。</li>
+          <li><strong>計算のほうが多い</strong>：P チェーンへの移動（ステーキング）のように、エクスプローラーに出ない出金があるとこうなります。自分の資産の置き場所が変わっただけなら、損益には影響しません。</li>
+        </ul>
       </div>
       <aside class="doc-toc" aria-label="目次"></aside>
     </div>
@@ -2238,7 +2325,7 @@
     const WFLR_ADDR = '0x1d80c49bbbcd1c0911346656b529df9e5c2f783d';
     const TOK_MODES = { custom: 'カスタム（USER-）', priced: '対応コイン・価格あり', noprice: '対応コイン・価格なし', scam: 'SCAM（スパム・出力しない）' };
     // クリプタクトの対応コインリスト (grid.cryptact.com/coins) と、コントラクトのアドレスで照合済み (2026-12-24)。
-    // from: Flare での名前、period: クリプタクトに価格データがある期間 (日本時間)。「区分けの考え方」の対応トークンの表にも使う
+    // from: Flare での名前、period: クリプタクトに価格データがある期間 (日本時間)。「対応トークン」の表にも使う
     const KNOWN_TOKENS = {
       'native': { from: 'FLR', period: '2023-01-10〜', symbol: 'FLR', mode: 'priced', note: 'Flare' },
       [WFLR_ADDR]: { from: 'WFLR', period: '2025-11-20〜', symbol: 'WFLR', mode: 'priced', note: 'Wrapped Flare。クリプタクトの価格データは2025-11-20以降。「WFLRをFLRとして出力」がONならFLRで出力' },
@@ -2307,7 +2394,7 @@
       return [...new Set(notes)].join('、');
     }
 
-    // 「区分けの考え方」の対応トークンの表。組み込みの確認済み (KNOWN_TOKENS) をそのまま並べる
+    // 「対応トークン」の表。組み込みの確認済み (KNOWN_TOKENS) をそのまま並べる
     function renderTokenGuide() {
       const order = ['priced', 'noprice', 'custom'];
       const badge = { priced: 'status-export', noprice: 'status-export', custom: 'status-skip' };
@@ -2318,7 +2405,7 @@
           const csv = addr === WFLR_ADDR ? 'FLR' : (t.mode === 'custom' ? 'USER-' : '') + t.symbol;
           const name = addr === NATIVE ? escapeHtml(t.from)
             : `<a class="tx-link" href="https://flare-explorer.flare.network/token/${addr}" target="_blank" rel="noopener">${escapeHtml(t.from)}</a>`;
-          return `<tr><td>${name}</td><td><code>${escapeHtml(csv)}</code></td><td><span class="status-badge ${badge[t.mode]}">${TOK_MODES[t.mode]}</span></td><td>${t.period || 'なし'}</td><td>${escapeHtml(t.note)}</td></tr>`;
+          return `<tr data-mode="${t.mode}"><td>${name}</td><td><code>${escapeHtml(csv)}</code></td><td><span class="status-badge ${badge[t.mode]}">${TOK_MODES[t.mode]}</span></td><td style="white-space: nowrap;">${(t.period || 'なし').replace(/〜(?=.)/, '〜<br>')}</td><td>${escapeHtml(t.note)}</td></tr>`;
         }).join('');
     }
     renderTokenGuide();
@@ -3302,10 +3389,10 @@
       });
     })();
 
-    // ===== 説明ページ: 目次・カードのリンク・区分け一覧の表示 =====
-    // 目次は見出し (h2 と、「コメントの区分け一覧」の下の h3) から作る。項目はボタンで、押してもハッシュは変えない
+    // ===== 説明ページ: 目次・カードのリンク・コメント一覧の表示 =====
+    // 目次は見出し (h2) から作る (目次の枠 .doc-toc があるページだけ)。項目はボタンで、押してもハッシュは変えない
     // (ハッシュは initPages がページ切り替えに使っていて、知らないハッシュを入れると挙動が乱れるため)
-    const DOC_PAGES = { guide: '使い方', concepts: '区分けの考え方', disclaimer: '免責事項' };
+    const DOC_PAGES = { concepts: '仕訳の考え方', tokens: '対応トークン', guide: '使い方', disclaimer: '免責事項' };
     const tocState = {};       // ページ名 → { aside, items: [{ el, btn }] }
     let currentPage = null;    // 今表示しているページ (initPages が更新)
     let tocLockUntil = 0;      // 項目を押した直後は、スクロール連動で強調が飛ばないようにする
@@ -3319,13 +3406,6 @@
         it.btn.classList.toggle('active', on);
         if (on) it.btn.setAttribute('aria-current', 'location'); else it.btn.removeAttribute('aria-current');
       });
-      // 目次が長くて中でスクロールしているとき、強調した項目が見える位置に寄せる
-      const a = st.aside;
-      if (item && a.scrollHeight > a.clientHeight) {
-        const ar = a.getBoundingClientRect(), br = item.btn.getBoundingClientRect();
-        if (br.top < ar.top + 48) a.scrollTop -= ar.top + 48 - br.top;
-        else if (br.bottom > ar.bottom - 8) a.scrollTop += br.bottom - ar.bottom + 8;
-      }
     }
     function updateTocSpy() {
       if (Date.now() < tocLockUntil) return;
@@ -3343,17 +3423,9 @@
         const doc = root.querySelector('.doc');
         const aside = root.querySelector('.doc-toc');
         if (!doc || !aside) return;
-        let underLabels = false, n = 0;
-        const heads = [];
-        doc.querySelectorAll('h2, h3').forEach(h => {
-          const isH2 = h.tagName === 'H2';
-          if (isH2) underLabels = h.id === 'labels';
-          else if (!underLabels) return;  // h3 は「コメントの区分け一覧」の配下だけ目次に出す
-          if (!h.id) h.id = `${page}-sec${++n}`;
-          heads.push({ el: h, sub: !isH2 });
-        });
+        const heads = [...doc.querySelectorAll('h2')].map(el => ({ el }));
         aside.innerHTML = `<details open><summary><span class="toc-label">目次：</span><b class="toc-name">${escapeHtml(title)}</b></summary><ul>`
-          + heads.map((h, i) => `<li${h.sub ? ' class="sub"' : ''}><button type="button" class="toc-item" data-i="${i}">${escapeHtml(h.el.textContent.trim())}</button></li>`).join('')
+          + heads.map((h, i) => `<li><button type="button" class="toc-item" data-i="${i}">${escapeHtml(h.el.textContent.trim())}</button></li>`).join('')
           + '</ul></details>';
         const btns = aside.querySelectorAll('.toc-item');
         const st = { aside, items: heads.map((h, i) => ({ el: h.el, btn: btns[i] })) };
@@ -3384,22 +3456,14 @@
     }
     buildDocToc();
 
-    // 「区分けを見る ↓」: 下の詳しい表の見出しへスクロール (ハッシュは変えない)
-    document.addEventListener('click', e => {
-      const b = e.target.closest('[data-go]');
-      if (b) scrollToHeading(document.getElementById(b.dataset.go));
-    });
-
-    // 「コメントの区分け一覧」の表を4列にそろえる: 区分け / CSVの種類 / 扱い / 意味。
+    // 「コメント一覧」の表を4列にそろえる: 区分け / CSVの種類 / 扱い / 意味。
     // HTML は「BONUS・出力」のように1つのセルに書いてあり (書きやすさ優先)、ここで「種類」と「扱い」に分ける。
     // 括弧の補足 (「超過分は利息 LOSS」など) は意味の列の末尾へ。絞り込み用に元の文字を行に覚えておく
     const CSV_STATE = { '出力': 'export', 'スキップ': 'skip', '要確認': 'review' };
     function decorateLabelTables() {
-      const h2 = document.getElementById('labels');
-      if (!h2) return [];
       const groups = [];
       let h3 = null;
-      for (let el = h2.nextElementSibling; el; el = el.nextElementSibling) {
+      for (const el of document.getElementById('view-labels').children) {
         if (el.tagName === 'H3') { h3 = el; continue; }
         const table = el.matches('.table-wrapper') ? el.querySelector('table') : null;
         if (!table) continue;
@@ -3429,54 +3493,90 @@
           stateTd.innerHTML = `<span class="status-badge status-${CSV_STATE[c[2]]}">${c[2]}</span>`;
           if (c[3]) stateTd.nextElementSibling.insertAdjacentHTML('beforeend', `<span class="csv-note">（${escapeHtml(c[3])}）</span>`);
         });
-        groups.push({ h3, wrap: el, rows });
+        groups.push({ name: h3.dataset.short, h3, els: [h3, el], items: rows });
       }
       return groups;
     }
-    (function initLabelFilter() {
-      const groups = decorateLabelTables();
-      const input = document.getElementById('lbFilter');
-      const clear = document.getElementById('lbFilterClear');
-      const none = document.getElementById('lbNone');
-      if (!input) return;
+    // 種類のボタンと言葉の検索で絞り込む (対応サービス・コメント一覧・対応トークンで共通)。
+    // groups: [{ name, h3, els: まとめて隠す要素, items: 検索で1つずつ隠す要素 (dataset.q で照合) }]
+    // 言葉を入れたら全種類から探す。戻り値は、その見出しの種類だけを表示する関数
+    function initFilter(groups, prefix) {
+      const get = x => document.getElementById(prefix + x);
+      const chips = get('Chips'), input = get('Filter'), clear = get('FilterClear'), none = get('None');
+      let picked = null;
+      chips.innerHTML = ['すべて', ...groups.map(g => g.name)].map((n, i) => `<button type="button" data-i="${i - 1}">${escapeHtml(n)}</button>`).join('');
       const apply = () => {
-        const terms = input.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+        const terms = input ? input.value.trim().toLowerCase().split(/\s+/).filter(Boolean) : [];
         let any = false;
         groups.forEach(g => {
           let vis = 0;
-          g.rows.forEach(tr => {
-            const ok = terms.every(t => tr.dataset.q.includes(t));
-            tr.hidden = !ok;
-            if (ok) vis++;
+          (g.items || []).forEach(it => {
+            it.hidden = !terms.every(t => it.dataset.q.includes(t));
+            if (!it.hidden) vis++;
           });
-          // 全部隠れた表は小見出しごと隠す
-          g.wrap.hidden = vis === 0;
-          if (g.h3) g.h3.hidden = vis === 0;
-          if (vis) any = true;
+          const show = (!picked || picked === g) && (!terms.length || vis > 0);
+          g.els.forEach(el => { el.hidden = !show; });
+          if (show) any = true;
         });
-        none.hidden = any || !terms.length;
-        clear.hidden = !terms.length;
-        updateTocSpy();
+        chips.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', (groups[b.dataset.i] || null) === picked));
+        if (none) none.hidden = any;
+        if (clear) clear.hidden = !terms.length;
       };
-      input.addEventListener('input', apply);
-      clear.addEventListener('click', () => { input.value = ''; apply(); input.focus(); });
-    })();
+      chips.addEventListener('click', e => {
+        const b = e.target.closest('button');
+        if (!b) return;
+        picked = groups[b.dataset.i] || null;
+        if (input) input.value = '';
+        apply();
+      });
+      if (input) {
+        input.addEventListener('input', () => { picked = null; apply(); });
+        clear.addEventListener('click', () => { input.value = ''; apply(); input.focus(); });
+      }
+      apply();
+      return h3 => { picked = groups.find(g => g.h3 === h3) || null; if (input) input.value = ''; apply(); };
+    }
+    const pickLabels = initFilter(decorateLabelTables(), 'lb');
+    initFilter([...document.querySelectorAll('#view-services h3.svc-cat')].map(h3 => {
+      const els = [h3];
+      for (let el = h3.nextElementSibling; el && !el.matches('h3.svc-cat'); el = el.nextElementSibling) els.push(el);
+      const items = els.flatMap(el => [...el.querySelectorAll('.svc-card')]);
+      items.forEach(c => { c.dataset.q = `${h3.textContent} ${c.textContent}`.toLowerCase().replace(/\s+/g, ' '); });
+      return { name: h3.textContent.trim(), h3, els, items };
+    }), 'svc');
+    initFilter([['priced', '価格あり'], ['noprice', '価格なし'], ['custom', '非対応（USER-）']].map(([mode, name]) => (
+      { name, els: [...document.querySelectorAll(`#tokenGuideBody tr[data-mode="${mode}"]`)] })), 'tok');
 
     // ヘッダーのタブ: URL の #guide などでページを切り替える (取得した結果はそのまま残る)
     (function initPages() {
-      const pages = ['tool', 'guide', 'concepts', 'disclaimer'];
+      const pages = ['tool', 'concepts', 'tokens', 'guide', 'disclaimer'];
+      // 「仕訳の考え方」の中の切り替え。URL は #rules など。#concepts は最後に見ていたもの (最初は基本のルール)
+      const VIEWS = ['rules', 'services', 'labels'];
+      let currentView = 'rules';
       const baseTitle = document.title;
       // 知らないハッシュ (目次などの #…) が来たときは今のページのまま。最初の表示だけ 'tool'
       const fromHash = () => {
         const h = location.hash.slice(1);
-        return pages.includes(h) ? h : (currentPage || 'tool');
+        return pages.includes(h) || VIEWS.includes(h) ? h : (currentPage || 'tool');
       };
       // ページごとのスクロール位置 (離れるときに保存し、戻ったら復元する。初めて開くページは先頭)
       const scrollPos = {};
       try { history.scrollRestoration = 'manual'; } catch (_) { /* ignore */ }
-      function show(name) {
+      function show(target, back) {
+        const name = VIEWS.includes(target) ? 'concepts' : target;
         const prev = currentPage;
-        if (prev && prev !== name) scrollPos[prev] = window.scrollY;
+        const viewChanged = VIEWS.includes(target) && target !== currentView;
+        const prevKey = prev === 'concepts' ? currentView : prev;
+        if (viewChanged) currentView = target;
+        const key = name === 'concepts' ? currentView : name;
+        // 表示を切り替えるとページの高さが変わって位置がずれるので、先に覚える
+        if (prevKey && prevKey !== key) scrollPos[prevKey] = window.scrollY;
+        VIEWS.forEach(v => { document.getElementById(`view-${v}`).hidden = v !== currentView; });
+        document.querySelectorAll('.subtabs a').forEach(a => {
+          const on = a.dataset.view === currentView;
+          a.classList.toggle('active', on);
+          if (on) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current');
+        });
         pages.forEach(p => { document.getElementById(`page-${p}`).hidden = p !== name; });
         document.querySelectorAll('.nav-btn').forEach(a => {
           const on = a.dataset.page === name;
@@ -3488,20 +3588,32 @@
         // 目次の sticky 位置は --appbar-h を使う。説明ページを直接開いたときにも値が入っているようにここで入れる
         document.documentElement.style.setProperty('--appbar-h', document.querySelector('.appbar').offsetHeight + 'px');
         if (name === 'tool') fitWalletList();
-        if (prev !== name) window.scrollTo(0, scrollPos[name] || 0);
+        // 中の切り替えを押したときは先頭から。ブラウザの「戻る」では元の位置に戻す
+        if (prevKey !== key) window.scrollTo(0, viewChanged && !back ? 0 : scrollPos[key] || 0);
         updateTocSpy();
       }
       // リンクの #… でも切り替えるが、ハッシュで移動できない開き方 (プレビュー等) でも動くよう直接切り替える
       document.addEventListener('click', e => {
         const a = e.target.closest('a[href^="#"]');
         const name = a && a.getAttribute('href').slice(1);
-        if (!pages.includes(name)) return;
+        if (!pages.includes(name) && !VIEWS.includes(name)) return;
         e.preventDefault();
         try { history.pushState(null, '', `#${name}`); } catch (_) { /* ignore */ }
         show(name);
       });
-      window.addEventListener('hashchange', () => show(fromHash()));
-      window.addEventListener('popstate', () => show(fromHash()));
+      // サービスのカードから、くわしい説明 (コメント一覧の表・基本のルールの見出し) へ移る
+      document.addEventListener('click', e => {
+        const b = e.target.closest('[data-go]');
+        if (!b) return;
+        const el = document.getElementById(b.dataset.go);
+        const view = el.closest('[id^="view-"]').id.slice(5);
+        if (view === 'labels') pickLabels(el);
+        try { history.pushState(null, '', `#${view}`); } catch (_) { /* ignore */ }
+        show(view);
+        (view === 'labels' ? document.getElementById('lbFilter').parentElement : el).scrollIntoView({ block: 'start' });
+      });
+      window.addEventListener('hashchange', () => show(fromHash(), true));
+      window.addEventListener('popstate', () => show(fromHash(), true));
       show(fromHash());
     })();
 
