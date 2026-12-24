@@ -781,6 +781,8 @@
     .subtabs ~ .card.panel { margin-top: 0; }
     #page-concepts .doc h2, #page-concepts .doc h3, #page-concepts .lb-filter { scroll-margin-top: calc(var(--appbar-h, 64px) + 80px); }
     .doc [hidden] { display: none !important; }  /* 絞り込みで隠す (カードなどの display 指定に負けない) */
+    .tok-edit { padding: 4px 12px; border: 2px solid var(--pink-soft); border-radius: 99px; background: none; color: var(--text); font: 800 0.72rem var(--sans); white-space: nowrap; cursor: pointer; }
+    .tok-edit:hover { background: var(--pink-tint); }
     /* 種類で絞り込むボタン */
     .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 12px; }
     .chips button {
@@ -1064,17 +1066,13 @@
           🪙 トークン設定（クリプタクトでの扱い）<span id="tokenCount"></span>
         </summary>
         <p class="note-box" style="background: var(--surface); margin: 10px 0;">
-          トークンごとに、クリプタクトでの扱いを3つから選びます。
-          <strong>カスタム</strong>＝クリプタクトに無いトークン（CSVでは <code>USER-…</code> で出力。円価格はこのツールが付けます）、
-          <strong>対応コイン・価格あり</strong>＝価格欄は空欄でクリプタクトの価格を使用（決済通貨にもできます）、
-          <strong>対応コイン・価格なし</strong>＝銘柄はあるが価格データが無い（<code>USER-</code>なし。円価格はこのツールが付けます）。
-          調べた結果はこのブラウザに保存され、次回から「✓ 確認済み（自分）」になります。よく使うトークンは確認済みとして組み込んであります。
-          未確認のトークンは<a href="https://grid.cryptact.com/coins" target="_blank" rel="noopener" style="color: var(--pink); font-weight: 800;">クリプタクトの対応コインリスト</a>で確認してください。
+          <strong>ふだんは、このままで大丈夫です。</strong>クリプタクトに無いトークンは、自動でカスタム（<code>USER-…</code>）として出力します。
+          変えたいときだけ「変更」を押してください。扱いの違いは「<a href="#tokens" style="color: var(--pink); font-weight: 800;">対応トークン</a>」のページにあります。
         </p>
         <div class="table-wrapper" style="max-height: 60vh;">
           <table>
             <thead>
-              <tr><th>トークン</th><th>コントラクト</th><th>出力/要確認</th><th>クリプタクトでの扱い</th><th>CSVでの表記</th><th>確認</th></tr>
+              <tr><th>トークン</th><th>コントラクト</th><th>出力/要確認</th><th>クリプタクトでの扱い</th><th>CSVでの表記</th><th></th></tr>
             </thead>
             <tbody id="tokenBody"></tbody>
           </table>
@@ -1948,7 +1946,7 @@
         <ol>
           <li>「計算」のページで取引を取得します。</li>
           <li>集計の下に出る「🪙 トークン設定」を押して開きます。</li>
-          <li>トークンの行の「クリプタクトでの扱い」を選び直します。スパムは「SCAM」にすると出力しません。</li>
+          <li>トークンの行の「変更」を押して、扱いを選び直します。スパムは「SCAM（未出力）」にすると出力しません。</li>
         </ol>
         <p class="note-box"><strong>過去に取り込んだトークンの扱いを変えるときは注意してください。</strong><code>USER-〇〇</code> で取り込んだものを別の名前に変えると、クリプタクトでは別のコインになり、残高が分かれます。過去の分も同じ名前で入れ直してください。</p>
       </div>
@@ -2323,7 +2321,7 @@
     // 優先順位: ユーザーが画面で選んだもの (localStorage) > 組み込みの確認済み > custom
     const NATIVE = 'native';
     const WFLR_ADDR = '0x1d80c49bbbcd1c0911346656b529df9e5c2f783d';
-    const TOK_MODES = { custom: 'カスタム（USER-）', priced: '対応コイン・価格あり', noprice: '対応コイン・価格なし', scam: 'SCAM（スパム・出力しない）' };
+    const TOK_MODES = { custom: 'カスタム（USER-）', priced: '対応コイン・価格あり', noprice: '対応コイン・価格なし', scam: 'SCAM（未出力）' };
     // クリプタクトの対応コインリスト (grid.cryptact.com/coins) と、コントラクトのアドレスで照合済み (2026-12-24)。
     // from: Flare での名前、period: クリプタクトに価格データがある期間 (日本時間)。「対応トークン」の表にも使う
     const KNOWN_TOKENS = {
@@ -2347,6 +2345,7 @@
       '0x0988c6ba244a90c07a917ebe609eb3264be716ff': { from: 'stFLR', symbol: 'STFLR', mode: 'custom', note: 'SparkDEX Staked FLR。クリプタクトに無し' },
       '0x26a1fab310bd080542dc864647d05985360b16a5': { from: 'flrETH', symbol: 'FLRETH', mode: 'custom', note: 'Flare Staked Ether（Dinero）。クリプタクトに無し' },
       '0x6cd3a5ba46fa254d4d2e3c2b37350ae337e94a0f': { from: 'CDP', symbol: 'CDP', mode: 'custom', note: 'CDP Dollar（Enosys Loans）。クリプタクトに無し' },
+      '0xa80c114a90565c03bdcabc1fcf913cc225d2c5ab': { symbol: 'XRPD', mode: 'scam', note: 'Ripple Dollar • Owem.org。同じ名前で配られるスパム' },
       '0x0b28416ad07a7e20cd29b6a7693e020e49894c3f': { symbol: 'USD.a', mode: 'scam', note: 'Atomic Dollar • Gitos.org（現 Flare Dollar • Owem.org）。URLに誘導するスパム' },
     };
     let tokenMeta = {};  // バックエンドの data.tokens: {アドレス: {symbol, name}}
@@ -2373,7 +2372,7 @@
       const symbol = saved.symbol || (known && known.symbol) || coinSymbol(rawSymbol);
       return {
         mode, symbol,
-        checked: saved.mode ? 'user' : known ? 'builtin' : '',
+        changed: !!saved.mode,
         note: known ? known.note : fake ? `${rawSymbol} を名乗る偽トークン（本物とアドレスが違う）。アドレスポイズニングに注意` : '',
       };
     }
@@ -2421,7 +2420,7 @@
       const ts = getTokenSettings();
       const cur = tokenInfo(addr, (tokenMeta[addr] || {}).symbol);
       const v = cur.mode === 'custom' ? coinSymbol(input.value) : input.value.trim();
-      // 表記だけ変えた場合も、今の扱いを「自分で確認済み」として保存する
+      // 表記だけ変えた場合も、今の扱いを「変更済み」として保存する
       ts[addr] = { ...(ts[addr] || {}), mode: (ts[addr] || {}).mode || cur.mode, symbol: v || undefined };
       saveTokenSettings(ts);
       renderTokenTable();
@@ -2434,6 +2433,12 @@
       if (allRows.length) renderTable();
     }
 
+    // 「変更」を押した行だけ、選択欄と入力欄を出す
+    const editingTokens = new Set();
+    function editToken(addr) {
+      if (!editingTokens.delete(addr)) editingTokens.add(addr);
+      renderTokenTable();
+    }
     function renderTokenTable() {
       const body = document.getElementById('tokenBody');
       if (!body) return;
@@ -2463,20 +2468,24 @@
           ? '<span style="color: var(--muted);">ネイティブ</span>'
           : `<a class="tx-link" href="https://flare-explorer.flare.network/token/${addr}" target="_blank" rel="noopener">${addr.slice(0, 8)}…${addr.slice(-4)}</a>`;
         const wflrAsFlr = convertWflr && addr === WFLR_ADDR;
-        const badge = i.checked === 'user'
-          ? `<span class="status-badge status-export">✓ 確認済み（自分）</span> <a href="#" onclick="resetToken('${addr}'); return false;" style="color: var(--muted); font-size: 0.68rem;">戻す</a>`
-          : i.checked
-            ? '<span class="status-badge status-export">✓ 確認済み</span>'
-            : '<a class="status-badge status-review" style="text-decoration:none;" href="https://grid.cryptact.com/coins" target="_blank" rel="noopener">未確認 → 対応コインリスト</a>';
+        const editing = editingTokens.has(addr) && !wflrAsFlr;
+        const prefix = i.mode === 'custom' ? '<span style="color: var(--muted);">USER-</span>' : '';
         return `<tr title="${escapeHtml(i.note || meta.name || '')}">
           <td><strong>${escapeHtml(meta.symbol || i.symbol)}</strong> <span style="color: var(--muted); font-size: 0.7rem;">${escapeHtml(meta.name || '')}</span></td>
           <td>${addrCell}</td>
           <td style="font-family: var(--mono); font-size: 0.74rem;">${cnt[addr].export} / ${cnt[addr].review}</td>
-          <td><select class="action-select" onchange="setTokenMode('${addr}', this.value)"${wflrAsFlr ? ' disabled' : ''}>${opts}</select></td>
-          <td>${wflrAsFlr
-            ? '<span style="font-family: var(--mono); font-weight: 700;">FLR</span> <span style="color: var(--muted); font-size: 0.68rem;">（WFLR→FLR変換中）</span>'
-            : `${i.mode === 'custom' ? '<span style="font-family: var(--mono); color: var(--muted);">USER-</span>' : ''}<input class="sym-input" value="${escapeHtml(i.symbol)}" onchange="setTokenSymbol('${addr}', this)" spellcheck="false">`}</td>
-          <td>${badge}</td>
+          <td>${editing
+            ? `<select class="action-select" aria-label="クリプタクトでの扱い" onchange="setTokenMode('${addr}', this.value)">${opts}</select>
+              <div style="margin-top: 4px; font-size: 0.72rem;"><a href="https://grid.cryptact.com/coins" target="_blank" rel="noopener" style="color: var(--pink);">対応コインを調べる ↗</a></div>`
+            : TOK_MODES[i.mode]}</td>
+          <td style="font-family: var(--mono);">${wflrAsFlr
+            ? 'FLR <span style="color: var(--muted); font-size: 0.68rem;">（WFLR→FLR変換中）</span>'
+            : i.mode === 'scam' && !editing ? '<span style="color: var(--muted);">–</span>'
+            : prefix + (editing
+              ? `<input class="sym-input" aria-label="CSVでの表記" value="${escapeHtml(i.symbol)}" onchange="setTokenSymbol('${addr}', this)" spellcheck="false">`
+              : escapeHtml(i.symbol))}</td>
+          <td style="font-size: 0.72rem;">${wflrAsFlr ? '' : `<button type="button" class="tok-edit" onclick="editToken('${addr}')">${editing ? '閉じる' : '変更'}</button>`}${i.changed
+            ? `<div style="margin-top: 4px; color: var(--muted);">変更済み <a href="#" onclick="resetToken('${addr}'); return false;" style="color: var(--pink);">元に戻す</a></div>` : ''}</td>
         </tr>`;
       }).join('');
     }
