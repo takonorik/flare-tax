@@ -19,6 +19,7 @@ from .blockscout import (
     _item_dt,
     flr_key,
     get_json,
+    fetch_events,
     fetch_flr_transactions,
     fetch_internal_transactions,
     fetch_native_balance,
@@ -26,13 +27,14 @@ from .blockscout import (
     fetch_sflr_redeems,
     fetch_sp_operations,
     fetch_token_transfers,
-    fetch_v3_positions,
+    fetch_user_events,
     fetch_withdrawal_requests,
     transfer_key,
 )
-from .protocols import ENOSYS_SP_MAP, NPM_ADDRESSES, SCEPTRE_SFLR
+from .protocols import ENOSYS_SP_MAP, SCEPTRE_SFLR
 from .pipeline import build_result, native_balance_from_history
 from .pricing import price_rows
+from . import dapps
 from . import history as hist
 
 
@@ -104,7 +106,7 @@ async def _fxrp_mint_txs(client: httpx.AsyncClient, wallet: str, transfers: list
     return mints, checked
 
 
-MARKS = ("_sp_op", "_v3", "_withdraw_req", "_sflr_redeem")  # 取引ごとの追加取得で tx に付ける印
+MARKS = ("_sp_op", "_withdraw_req", "_sflr_redeem")  # 取引ごとの追加取得で tx に付ける印
 
 
 def _h(t: dict) -> str:
@@ -171,36 +173,31 @@ async def _fetch_wallet(client: httpx.AsyncClient, wallet: str, track: bool, sav
         if sp_ops:  # 1件も返らなかったときは通信失敗かもしれないので、調べ済みにしない
             sp_checked |= {_h(t) for t in sp_todo}
     new_extras["sp_checked"] = sorted(sp_checked)
-    # V3 の LP はポジション (NFT) ごとに元本を管理し、全部解除した時に差損を出す (分類で使う)
-    # 流動性は時系列の積み上げなので、保存済みの tx の分は履歴ファイルの途中経過から続ける
-    npm_txs = [t for t in flr_txs
-               if "NonfungiblePositionManager" in ((t.get("to") or {}).get("name") or "")
-               or ((t.get("to") or {}).get("hash") or "").lower() in NPM_ADDRESSES]
-    v3_state = ex.get("v3")
-    if npm_txs:
-        if v3_state:
-            processed = set(v3_state.get("processed") or ())
-            liquidity = {(k.rsplit("|", 1)[0], int(k.rsplit("|", 1)[1])): int(v)
-                         for k, v in (v3_state.get("liquidity") or {}).items()}
-            v3_todo = [t for t in npm_txs if _h(t) not in processed]
-        else:  # 途中経過が無ければ、全部やり直す (古い印は付け直す)
-            processed, liquidity, v3_todo = set(), {}, npm_txs
-            for t in npm_txs:
-                t.pop("_v3", None)
-        v3_failed: set = set()
-        v3 = await fetch_v3_positions(client, v3_todo, liquidity, v3_failed) if v3_todo else {}
-        for t in v3_todo:
-            info = v3.get(_h(t))
-            if info:
-                t["_v3"] = info
-        if v3_failed:  # 取れなかった tx があると積み上げがずれるので、途中経過は残さず次回やり直す
-            v3_state = None
-        else:
-            processed |= {_h(t) for t in v3_todo}
-            v3_state = {"processed": sorted(processed),
-                        "liquidity": {f"{npm}|{tid}": str(v) for (npm, tid), v in liquidity.items()}}
-    if v3_state:
-        new_extras["v3"] = v3_state
+    # イベントを見ないと決まらない dApp (V3 の LP・Firelight・Perps など) の取引ログ (dapps.py で使う)。
+    # 過去の tx のログは変わらないので、取れた分は履歴ファイルに残して次回は取り直さない
+    moved = {(t.get("transaction_hash") or t.get("tx_hash") or "").lower() for t in token_transfers}
+    moved |= {(t.get("hash") or t.get("transactionHash") or "").lower() for t in internal_txs}
+    ev_txs = [t for t in flr_txs if dapps.needs_logs(t, moved)]
+    ev_txs += [{"hash": h} for h in sorted(dapps.flamix_opens(token_transfers, wallet) - {_h(t) for t in ev_txs})]
+    ev_known = ex.get("events") or {}
+    own_events = {_h(t): ev_known[_h(t)] for t in ev_txs if _h(t) in ev_known}
+    ev_failed: set = set()
+    own_events.update(await fetch_events(client, [t for t in ev_txs if _h(t) not in own_events], ev_failed))
+    new_extras["events"] = own_events
+    # Perps の決済はキーパーの tx の中で起きるので、ウォレット名でイベントを探す (使ったことがあるときだけ)
+    found: dict = {}
+    lost_groups = []
+    new_extras["user_events"] = {}
+    for group in dapps.user_log_groups(flr_txs, token_transfers):
+        got = await fetch_user_events(client, wallet, group)
+        if got is None:
+            lost_groups.append(group)
+            got = (ex.get("user_events") or {}).get(group)
+        if got:
+            new_extras["user_events"][group] = got
+            for h, ev in got.items():
+                found[h] = {**ev, "l": (found.get(h) or {}).get("l", []) + ev["l"]}
+    events = dapps.merge_events(own_events, found)
     # 遅延アンステークの申請には、申請で確定した受取量を付けておく (申請の時点で Swap にする)
     req_txs = [t for t in flr_txs if ("requestWithdrawal" in (t.get("method") or "")
                or (t.get("raw_input") or "").startswith("0x9ee679e8")) and "_withdraw_req" not in t]
@@ -254,6 +251,12 @@ async def _fetch_wallet(client: httpx.AsyncClient, wallet: str, track: bool, sav
             warnings.append(f"{label}: 通常トランザクションの取得が上限に達しました。古い取引が欠落している可能性があります。{keep_note}")
         if transfers_truncated:
             warnings.append(f"{label}: トークン転送の取得が上限に達しました。古い取引が欠落している可能性があります。{keep_note}")
+    if ev_failed:
+        warnings.append(f"{label}: {len(ev_failed)}件の取引で、内訳を決めるための記録を取得できませんでした。"
+                        "その取引は要確認になっています。もう一度取得すると直ることがあります。")
+    if lost_groups:
+        names = "・".join({"perps": "SparkDEX Perps", "flamix": "Flamix"}[g] for g in lost_groups)
+        warnings.append(f"{label}: {names} の決済の記録を取得できませんでした。決済損益が欠けている可能性があります。もう一度取得してください。")
     if internal_truncated:
         warnings.append(f"{label}: 内部トランザクションの取得が上限に達しました。古いFLR受取(ステーキング報酬等)が欠落している可能性があります。")
     # 取得漏れに気づくための照合: 履歴から計算した FLR 残高と、実際の残高を比べる
@@ -278,7 +281,7 @@ async def _fetch_wallet(client: httpx.AsyncClient, wallet: str, track: bool, sav
     old_flr = {t.get("hash") for t in saved_flr or ()}
     old_tr = {transfer_key(t) for t in saved_transfers or ()}
     return {"wallet": wallet, "flr_txs": flr_txs, "token_transfers": token_transfers,
-            "internal_txs": internal_txs, "fxrp_mint_txs": fxrp_mints, "oft_events": oft_events,
+            "internal_txs": internal_txs, "fxrp_mint_txs": fxrp_mints, "oft_events": oft_events, "events": events,
             "warnings": warnings, "notices": notices,
             "to_save": to_save, "from_file": saved is not None,
             "added_txs": 0 if stopped else sum(1 for t in flr_txs if t.get("hash") not in old_flr),
@@ -378,6 +381,14 @@ async def _run_core(addrs: list, start_date, end_date, saved_wallets: Optional[d
                 *[_fetch_wallet(client, a, track=(i == 0), saved=saved_wallets.get(a.lower()), progress=progress)
                   for i, a in enumerate(addrs)],
             )
+            # 委任用アカウント (PDA) は同じ持ち主の財布なので、見つかったら自動で加える
+            known = {a.lower() for a in addrs}
+            pdas = [p for a, d in zip(addrs, results) for p in dapps.delegation_accounts(d.get("events") or {}, a)]
+            pdas = [p for p in _unique_wallets(pdas) if p not in known]
+            if pdas:
+                results = list(results) + list(await asyncio.gather(
+                    *[_fetch_wallet(client, p, track=False, saved=saved_wallets.get(p)) for p in pdas]))
+                addrs, extras = addrs + pdas, extras + pdas
     finally:
         progress.reset(False)
 
@@ -397,6 +408,13 @@ async def _run_core(addrs: list, start_date, end_date, saved_wallets: Optional[d
     main_data, extra_data = results[0], list(results[1:])
     warnings = list(extra_warnings or []) + [w for d in results for w in d["warnings"]]
     notices = [n for d in results for n in d["notices"]]
+    if pdas:
+        notices.append("委任用アカウント " + "、".join(f"{p[:6]}…{p[-4:]}" for p in pdas)
+                       + " も自分のアドレスとして計算に加えました（報酬がここに届き、後で引き出す仕組みのため）。")
+    others = {r for a, d in zip(addrs, results) for r in dapps.reward_recipients(d.get("events") or {}, a)}
+    for r in sorted(others - {a.lower() for a in addrs}):
+        notices.append(f"claim した報酬が、登録していないアドレス {r[:6]}…{r[-4:]} に届いています。"
+                       "自分のアドレスなら、追加アドレスに入れてください。")
 
     progress.update(phase="classify")
     result = build_result(
@@ -410,6 +428,7 @@ async def _run_core(addrs: list, start_date, end_date, saved_wallets: Optional[d
         extra_wallets=extra_data,
         oft_events=main_data["oft_events"],
         notices=notices,
+        events=main_data.get("events"),
     )
 
     # 価格データの無いトークンの円価格 (bitbank・sFLRの交換比率・経由したWFLR)

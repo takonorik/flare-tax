@@ -6,6 +6,7 @@ from typing import Optional
 
 import httpx
 
+from . import dapps
 from .helpers import format_units
 
 # Blockscout (Cloudflare) は短時間にリクエストが集中すると 429 を返す。
@@ -276,60 +277,64 @@ async def fetch_sp_operations(client: httpx.AsyncClient, wallet: str, sp_address
     return ops
 
 
-# V3 ポジションマネージャー (NFTポジション) のイベント。値は data 内の流動性の位置 (32バイト単位)
-V3_INCREASE = {
-    "0x3067048beee31b25b2f1681f88dac838c8bba36af25bfb2b7cf7473a5847e35f": 0,  # Uniswap V3: liquidity
-    "0x8a82de7fe9b33e0e6bca0e26f5bd14a74f1164ffe236d50e0a36c3ea70f2b814": 1,  # Algebra: actualLiquidity
-}
-V3_DECREASE = "0x26f6a048ee9138f2c0ce266f322cb99228e8d619ae2bff30c67f8dcf9d2377b4"
-
-
-async def fetch_v3_positions(client: httpx.AsyncClient, txs: list, liquidity: Optional[dict] = None,
-                             failed: Optional[set] = None) -> dict:
+async def fetch_events(client: httpx.AsyncClient, txs: list, failed: Optional[set] = None) -> dict:
     """
-    V3 ポジションマネージャー宛ての tx ごとに、動かしたポジション (NFT番号) と
-    その tx で流動性が0になった (全部解除した) かを {tx_hash: {"id", "closed"}} で返す。
-    流動性は自分の tx の増減を時系列に足し合わせて追う。1つの tx で複数ポジションを動かした場合や、
-    途中の増減が取れずに合計が合わない場合は付けない (その tx は従来どおりプール単位で計算する)。
-    liquidity: 前回までの流動性 ({(npm, id): 量}、履歴ファイルから)。渡すと txs の分をその続きとして足す (渡した辞書を更新する)。
-    failed: 取得に失敗した tx のハッシュを入れる (呼び出し側が次回やり直す)。どちらも省略すれば従来どおり。
+    tx ごとのログから、判定に使うイベントを {tx_hash: dapps.decode_logs の結果} で返す (無ければ空の辞書)。
+    failed: 最後まで取れなかった tx のハッシュを入れる (呼び出し側が次回やり直す)。
     """
-    async def logs(t):
-        h = t.get("hash") or ""
-        j = await get_json(client, f"{BLOCKSCOUT_BASE}/transactions/{h}/logs")
-        moves = []
-        for log in (j or {}).get("items") or []:
-            topics = log.get("topics") or []
-            if len(topics) < 2 or not topics[0]:
-                continue
-            t0 = topics[0].lower()
-            if t0 not in V3_INCREASE and t0 != V3_DECREASE:
-                continue
-            data = (log.get("data") or "")[2:]
-            word = V3_INCREASE.get(t0, 0)
-            liq = int(data[word * 64:(word + 1) * 64] or "0", 16)
-            npm = ((log.get("address") or {}).get("hash") or "").lower()
-            moves.append(((npm, int(topics[1], 16)), liq if t0 in V3_INCREASE else -liq))
-        return h.lower(), t.get("timestamp") or "", j is not None, moves
+    async def one(t):
+        h = (t.get("hash") or "").lower()
+        logs, params = [], None
+        for _ in range(20):  # 1ページ50件
+            j = await get_json(client, f"{BLOCKSCOUT_BASE}/transactions/{h}/logs", params)
+            if j is None:
+                if failed is not None:
+                    failed.add(h)
+                return h, None
+            logs += j.get("items") or []
+            params = j.get("next_page_params")
+            if not params:
+                break
+        return h, dapps.decode_logs(logs)
 
-    results = await asyncio.gather(*[logs(t) for t in txs])
+    return {h: ev for h, ev in await asyncio.gather(*[one(t) for t in txs]) if ev is not None}
+
+
+LOGS_PAGE = 1000  # v1 getLogs が一度に返す上限
+
+
+async def fetch_user_events(client: httpx.AsyncClient, wallet: str, group: str) -> Optional[dict]:
+    """
+    キーパーなど他人の取引の中で起きた、このウォレットのイベントを {tx_hash: {"l", "ts", "bn"}} で返す。
+    1つでも取れなければ None (欠けたまま損益を出さないため)。
+    """
     out: dict = {}
-    if liquidity is None:
-        liquidity = {}
-    for h, _, ok, moves in sorted(results, key=lambda x: x[1]):
-        if not ok and failed is not None:
-            failed.add(h)
-        ids = {k for k, _ in moves}
-        for k, d in moves:
-            liquidity[k] = liquidity.get(k, 0) + d
-        if not ok or len(ids) != 1:
-            continue
-        (npm, token_id), = ids
-        left = liquidity[(npm, token_id)]
-        if left < 0:
-            continue
-        out[h] = {"id": f"{token_id} ({npm[:6]})",
-                  "closed": left == 0 and any(d < 0 for _, d in moves)}
+    topic = "0x" + "0" * 24 + wallet[2:].lower()
+
+    async def one(name, pos):
+        logs, start = {}, 0
+        while True:
+            j = await get_json(client, BLOCKSCOUT_V1, {
+                "module": "logs", "action": "getLogs", "fromBlock": str(start), "toBlock": "latest",
+                "topic0": dapps.topic_of(name), f"topic{pos}": topic, f"topic0_{pos}_opr": "and"}, timeout=60)
+            if j is None or (j.get("status") != "1" and "found" not in (j.get("message") or "")):
+                return None
+            got = j.get("result") or []
+            for log in got:
+                logs[(log["transactionHash"].lower(), log.get("logIndex"))] = log
+            if len(got) < LOGS_PAGE:
+                return logs
+            last = max(int(log["blockNumber"], 16) for log in got)
+            if last <= start:
+                return None
+            start = last  # 同じブロックの残りがあるかもしれないので、そのブロックから
+
+    for logs in await asyncio.gather(*[one(*x) for x in dapps.USER_LOGS[group]]):
+        if logs is None:
+            return None
+        for (h, _), log in logs.items():
+            ev = out.setdefault(h, {"l": [], "ts": int(log["timeStamp"], 16), "bn": int(log["blockNumber"], 16)})
+            ev["l"] += dapps.decode_logs([log]).get("l", [])
     return out
 
 

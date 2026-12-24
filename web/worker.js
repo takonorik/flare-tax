@@ -12,7 +12,7 @@ const PYODIDE_URL = 'https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js';
 
 // Python のファイル一覧 (ビルド手順を作らないので、ここに手で持つ。flare_tax/ に足したらここにも足す)
 const PY_FILES = [
-  '__init__', 'blockscout', 'classify', 'helpers', 'history', 'pipeline',
+  '__init__', 'blockscout', 'classify', 'dapps', 'helpers', 'history', 'pipeline',
   'postprocess', 'pricing', 'protocols', 'service',
 ].map(n => ({ url: `../flare_tax/${n}.py`, path: `/app/flare_tax/${n}.py` }));
 // httpx の代用 (ブラウザ用)。本物の httpx と取り違えないよう別のフォルダに置く

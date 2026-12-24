@@ -16,7 +16,7 @@ matcher/handler の引数:
 
 from decimal import Decimal
 
-from .helpers import format_decimal, ratio_str
+from .helpers import ZERO_ADDRESS, format_decimal, ratio_str
 
 # DEX Router mapping
 DEX_ROUTERS = {
@@ -25,9 +25,14 @@ DEX_ROUTERS = {
         "0x3f50f880041521738fa88c46cdf7e0d8eeb11aa2",
     ],
     "SparkDEX": [
+        "0x4a1e5a90e9943467fad1acea1e7f0e5e88472a1e",  # V2 Router
+        "0x8a1e35f5c98c4e85b36b7b253222ee17773b2781",  # V3.1 SwapRouter
+        "0x0f3d8a38d4c74afbebc2c42695642f0e3acb15d3",  # V3.1 UniversalRouter
+        "0x69d57b9d705ead73a5d2f2476c30c55bd755cc2f",  # V4 SwapRouter
+        "0xc2df11c68f86910b99eaf8aced7f5189915ba24f",  # TokenDistributor (報酬の配布)
+    ],
+    "OpenOcean": [
         "0x6352a56caadc4f1e25cd6c75970fa768a3304e64",
-        "0xc2df11c68f86910b99eaf8aced7f5189915ba24f",
-        "0x49be8aa6c684b15e0c5450e8fa0b16bec1435596",
     ],
     "Enosys": [
         "0x17aca82378c2859e40d84a373b49ee0b318020c4",
@@ -77,6 +82,29 @@ KNOWN_SELECTORS = {
     "0x81d04b18": "stakeLpFarmFlr",
     # NFT マーケットでのオファー承諾 (売却)
     "0xc815729d": "acceptOffer",
+    # Enosys Loans (Liquity V2)。sFLR 側は未検証コントラクトで名前が取れない
+    "0x84e5253c": "adjustTrove",
+    "0x59f54f40": "addColl",
+    "0x6f0b0c1c": "claimCollateral",
+    "0x570fb750": "setBatchManagerAnnualInterestRate",
+    # Firelight / SparkDEX Perps / Lodestar / FlareBank / BlazeSwap のペア
+    "0xba087652": "redeem",
+    "0xb13acedd": "claimWithdraw",
+    "0x9a27994a": "submitOrder",
+    "0x1b92468d": "cancelOrder",
+    "0xb6bbfd9a": "addMargin",
+    "0x972df89b": "removeMargin",
+    "0x78745e1c": "open",
+    "0x89a86ad3": "open",
+    "0xa8f35adf": "addCollateral",
+    "0x371fd8e6": "repay",
+    "0x252d4bee": "partialRepay",
+    "0x117e20f9": "rollover",
+    "0xb77dfe03": "claimSurplus",
+    "0xf088d547": "buy",
+    "0xe4849b32": "sell",
+    "0x89afcb44": "burn",
+    "0xb88d4fde": "safeTransferFrom",
     # 承認
     "0x095ea7b3": "approve",
     "0xa22cb465": "setApprovalForAll",
@@ -163,20 +191,36 @@ for _sel, _name in _SEEN_SELECTORS.items():
     KNOWN_SELECTORS.setdefault(_sel, _name)
 
 
+# 同じ記号に別の名前を登録したいたずら (例: transfer が "workMyDirefulOwner" と表示される) があり、
+# エクスプローラーがそちらの名前を返すことがある。よく使う関数は、表示名ではなく記号の方を正とする
+_TRUE_NAMES = {"0xa9059cbb": "transfer", "0x23b872dd": "transferFrom", "0x095ea7b3": "approve",
+               "0x2e1a7d4d": "withdraw", "0xd0e30db0": "deposit"}
+
+
 def normalize_method(tx: dict) -> None:
     """
     tx の method が空か記号 (0x…) のとき、分かる範囲で名前に直す (tx を書き換える)。
     エクスプローラーの返し方の揺れで判定が変わらないようにするため、分類の入口で一度だけ行う。
     """
     m = tx.get("method") or ""
+    sel = (tx.get("raw_input") or "")[:10].lower()
+    true = _TRUE_NAMES.get(sel)
+    if true and m != true:
+        tx["method"] = true
+        if not ((tx.get("decoded_input") or {}).get("method_call") or true).startswith(true):
+            tx["decoded_input"] = None
+        return
     if m and not m.startswith("0x"):
         return
-    sel = (tx.get("raw_input") or "")[:10].lower()
     name = KNOWN_SELECTORS.get(sel if len(sel) == 10 else m.lower())
     if name:
         tx["method"] = name
 
-ROUTER_TO_DEX = {}
+LIFI = "0x198fc70dfe05e755c81e54bd67bff3f729344b9b"
+ROUTER_TO_DEX = {LIFI: "LI.FI"}
+for _addr in ("0xcff3aa422fd750fa052a0e4f6e7e34ebda0291e5", "0x9647ac4d2f6dce2ea8a9ebcc78ca8716b0f816c7",
+              "0x34dfe7abcc10fdeb5a35e6a3fb1667600434c1af", "0x090353bae8e39fa6eec23ab61dbded88e1bba121"):
+    ROUTER_TO_DEX[_addr] = "Oxenflow"
 for _dex, _addrs in DEX_ROUTERS.items():
     for _addr in _addrs:
         ROUTER_TO_DEX[_addr.lower()] = _dex
@@ -197,7 +241,10 @@ WFLR_ADDRESS = "0x1d80c49bbbcd1c0911346656b529df9e5c2f783d"
 
 # 1:1 のトークン変換 (移行・ステーキング用トークンへの交換) → REBRAND (損益なしの付け替え)
 # (送ったトークン, 受け取ったトークン) → コメント
-REBRANDS = {}
+REBRANDS = {
+    ("flrETH", "rflrETH"): "[Dinero] flrETH → rflrETH の形の変換",
+    ("rflrETH", "flrETH"): "[Dinero] rflrETH → flrETH の形の変換",
+}
 # 同一トークンとして扱う 1:1 の変換 (WFLR→FLR と同じ考え方) → スキップ
 # KII は JOULE をステーキングするためのトークンで、JOULE と 1:1 で交換・解除できる
 SAME_TOKEN = {
@@ -212,12 +259,6 @@ ENOSYS_SP_MAP = {
     "0x0dd6daab4cb9a0ba6707cf59dbfbc28cc33ca24a": "WFLR",
     "0x2c817f7159c08d94f09764086330c96bb3265a2f": "FXRP",
 }
-
-# V3 NonfungiblePositionManager (プロキシ契約で名前が取れないものはアドレスで判定)
-NPM_ADDRESSES = {
-    "0xd9770b1c7a6ccd33c75b5bcb1c0078f46be46657": "Enosys",  # Enosys V3 Position Manager (proxy)
-}
-
 
 
 def _dex_label(ctx) -> str:
@@ -312,60 +353,6 @@ def handle_enosys_sp(group_rows, sends, receives, ctx) -> None:
 
 
 # ---------------------------------------------------------------------------
-# V3 DEX NonfungiblePositionManager (集中流動性LP)
-#
-# LPの税務方針は「差分計上」: 預入=LEND / 引出=RECOVER で元本を動かし、
-# 引出が元本を超えた分だけ postprocess.post_process_lp_differential が
-# BONUS化する。行に付ける "_lp" タグ (pool, role) がその入力になる。
-# ---------------------------------------------------------------------------
-
-def match_v3_position_manager(group_rows, sends, receives, ctx) -> bool:
-    method = ctx["method"]
-    is_npm = "NonfungiblePositionManager" in ctx["to_name"] or ctx["to_addr"] in NPM_ADDRESSES
-    return is_npm and (
-        "increaseLiquidity" in method
-        or "mint" in method
-        or "multicall" in method
-        or "collect" in method
-    )
-
-
-def handle_v3_position_manager(group_rows, sends, receives, ctx) -> None:
-    method = ctx["method"]
-    out_dex = ctx["dex_name"] or NPM_ADDRESSES.get(ctx["to_addr"]) or "SparkDEX"
-    # ポジション (NFT) が分かれば、元本はポジションごとに管理する。全部解除した tx で差損を出す
-    v3 = (ctx.get("tx_info") or {}).get("_v3")
-    pos = {"_pool": f"{out_dex} #{v3['id']}", "_v3_closed": v3["closed"]} if v3 else {}
-
-    if "increaseLiquidity" in method or "mint" in method:
-        tokens = [r["base"] for r in sends]
-        token_str = "-".join(tokens)
-        for r in group_rows:
-            if r["action"] in ("SELL", "SENDFEE") and float(r.get("volume", "0")) > 0:
-                r["status"] = "skip"
-                r["action"] = "LEND"
-                r["comment"] = f"[{out_dex}] Add LP {token_str}"
-                r["_lp"] = (out_dex, "lend")
-                r.update(pos)
-    elif "multicall" in method:
-        tokens = [r["base"] for r in receives]
-        token_str = "-".join(tokens)
-        for r in group_rows:
-            if r["action"] in ("BUY", "BONUS") and float(r.get("volume", "0")) > 0:
-                r["status"] = "skip"
-                r["action"] = "RECOVER"
-                r["comment"] = f"[{out_dex}] Remove LP {token_str}"
-                r["_lp"] = (out_dex, "recover")
-                r.update(pos)
-    elif "collect" in method:
-        for r in group_rows:
-            if r["action"] in ("BUY", "BONUS") and float(r.get("volume", "0")) > 0:
-                r["status"] = "export"
-                r["action"] = "BONUS"
-                r["comment"] = f"[{out_dex}] Claim LP Rewards"
-
-
-# ---------------------------------------------------------------------------
 # V2 DEX LP (BlazeSwap / Enosys の addLiquidity / removeLiquidity)
 # ---------------------------------------------------------------------------
 
@@ -451,22 +438,43 @@ def handle_ichi_vault(group_rows, sends, receives, ctx) -> None:
 # Enosys Loans Trove (CDP借入の開閉)
 # ---------------------------------------------------------------------------
 
+# BorrowerOperations → 担保のトークン (担保ごとに別のコントラクト)
+TROVE_BRANCHES = {
+    "0x18139e09fb9a683dd2c2df5d0edad942c19ce912": "FXRP",
+    "0xa7efe34ff583dd52d9d6e24e5eb2ad38d63d0a8f": "sFLR",
+}
+TROVE_GAS_DEPOSIT = Decimal("0.1")  # 清算用のガス代として預ける WFLR (閉じると戻る)
+
+
 def match_trove(group_rows, sends, receives, ctx) -> bool:
     method = ctx["method"]
     # Liquity V2 系の BorrowerOperations。担保・借入の出し入れは、行の向きで判定する
     # (関数名は完全一致で見る。Morpho の withdrawCollateral などを巻き込まないため)
     name = method.split("(")[0]
     return ("openTrove" in name or "closeTrove" in name or "adjustTrove" in name or name in (
-        "adjustZombieTrove", "addColl", "withdrawColl", "withdrawBold", "repayBold"))
+        "adjustZombieTrove", "addColl", "withdrawColl", "withdrawBold", "repayBold"))\
+        or (name == "claimCollateral" and ctx["to_addr"] in TROVE_BRANCHES)
 
 
 def handle_trove(group_rows, sends, receives, ctx) -> None:
     method = ctx["method"]
     opening = "openTrove" in method
+    branch = TROVE_BRANCHES.get(ctx["to_addr"])
+    if branch is None:
+        others = {r["base"] for r in sends + receives if r["base"] not in ("CDP", "WFLR")}
+        branch = others.pop() if len(others) == 1 else ctx["to_addr"][:8]
+    # 台帳は担保ごとに1つ。返済だけの取引でも、借りた時と同じ台帳に載るようにする
+    pool = f"Enosys Loans {branch}"
     for r in group_rows:
         if float(r.get("volume", "0")) <= 0:
             continue
-        if r["base"] == "WFLR":
+        r["_pool"] = pool
+        if "claimCollateral" in method:
+            r["action"] = "RECOVER"
+            r["status"] = "review"
+            r["comment"] = (f"[Enosys Loans] 清算・償還の後に残った担保 {r['base']}（収入ではなく担保の戻り。"
+                            "減った担保と消えた借入の精算を確認してください）")
+        elif r["base"] == "WFLR" and (branch in TROVE_BRANCHES.values() or Decimal(r["volume"]) == TROVE_GAS_DEPOSIT):
             # Liquity系のガス補償デポジット (返却されるので損益なし)
             r["action"] = "SENDFEE"
             r["status"] = "skip"
@@ -617,6 +625,7 @@ def handle_fassets_pool(group_rows, sends, receives, ctx) -> None:
 # 同じtx内での対応付けではなく、シェアトークンと vault のアドレスで判定する。
 VAULTS = {
     "earnXRP": ("Upshift", "FXRP", {"0x373d7d201c8134d4a2f7b5c63560da217e3dea28"}),
+    "EarnFLR": ("Upshift", "WFLR", {"0x74e3840c9168785c213bd8077119a0a1d0cf42dd"}),  # 預け入れ・引き出しは同じ Upshift の Vault 型
     "MXRPY": ("MXRPY", "FXRP", {"0x2439d4bb753a0f3777d4c9011afacc475ba6b951"}),
     "MoreFXRP+": ("More Markets", "FXRP", {
         "0x65ea525d8bb35f96a4e60958e86c86a849ad6506",  # 引き出しキュー (シェアの返却先)
@@ -624,6 +633,11 @@ VAULTS = {
     }),
 }
 VAULT_BY_ADDRESS = {a: share for share, (_, _, addrs) in VAULTS.items() for a in addrs}
+
+
+def _is_underlying(row, share) -> bool:
+    u = VAULTS[share][1]
+    return row["base"] == u or (u == "WFLR" and row["base"] == "FLR" and row["action"] in ("SELL", "BUY"))
 
 
 def _vault_of(row, shares_in_tx=()):
@@ -636,10 +650,10 @@ def _vault_of(row, shares_in_tx=()):
     if row["base"] in VAULTS:
         return row["base"]
     for share in shares_in_tx:
-        if row["base"] == VAULTS[share][1]:
+        if _is_underlying(row, share):
             return share
     share = VAULT_BY_ADDRESS.get(row.get("counterparty", ""))
-    if share and row["base"] == VAULTS[share][1]:
+    if share and _is_underlying(row, share):
         return share
     return None
 
@@ -717,16 +731,30 @@ def _is_pt_token(symbol: str) -> bool:
     return symbol.startswith("PT-")
 
 
+def _is_yt_token(symbol: str) -> bool:
+    """YT = 利回りを受け取る権利。PT と一緒に発行される預かり証で、利回りは claim した時に BONUS になる。"""
+    return symbol.startswith("YT-")
+
+
+def _is_spt_token(symbol: str) -> bool:
+    """Spectra の PT と IBT の LP トークン。"""
+    return symbol.startswith("SPT-")
+
+
 def match_spectra(group_rows, sends, receives, ctx) -> bool:
-    return any(_is_pt_token(r["base"]) and float(r.get("volume", "0")) > 0 for r in group_rows)
+    return any((_is_pt_token(r["base"]) or _is_yt_token(r["base"]) or _is_spt_token(r["base"]))
+               and float(r.get("volume", "0")) > 0 for r in group_rows)
 
 
 def _pt_tokens(pt_symbol: str):
-    """'PT-stXRP(FXRP)-2026/08/27' → ('stXRP', 'FXRP') = (利回りの付くトークン IBT, その原資産)。"""
+    """
+    'PT-stXRP(FXRP)-2026/08/27' → ('stXRP', 'FXRP') = (利回りの付くトークン IBT, その原資産)。
+    sw-sFLR は sFLR を包んだだけのトークンなので sFLR とする。YT も同じ形。
+    """
     try:
         body = pt_symbol[3:]
         ibt, rest = body.split("(", 1)
-        return ibt, rest.split(")", 1)[0]
+        return ibt.replace("sw-", "", 1), rest.split(")", 1)[0]
     except ValueError:
         return None, None
 
@@ -738,10 +766,19 @@ def handle_spectra(group_rows, sends, receives, ctx) -> None:
     「FXRP → stXRP の変換 (LST のステークと同じく Swap)」+「stXRP の預け入れ」として記録する。
     そうしないと、FXRP で預けた元本が満期時に丸ごと差益として計上されてしまう。
     変換レートは 1:1 とみなす (同じ日の PT 比率で、stXRP と FXRP の差は 0.01% 程度)。
+    sFLR のように 1:1 ではない IBT を原資産 (WFLR) で買った場合は、変換した量が分からないので要確認にする。
+    PT も LP も無く YT だけが動いた取引 (YT の売買) も、扱いを確かめていないので要確認にする。
     """
     proto = "Spectra"
-    pt_row = next((r for r in group_rows if _is_pt_token(r["base"])), None)
+    pt_row = next((r for r in group_rows if _is_pt_token(r["base"]) or _is_yt_token(r["base"])), None)
     ibt, underlying = _pt_tokens(pt_row["base"]) if pt_row else (None, None)
+    only_yt = not any(_is_pt_token(r["base"]) or _is_spt_token(r["base"]) for r in sends + receives)
+    uneven = ibt == "sFLR" and any(r["base"] in ("FLR", "WFLR") for r in sends + receives)
+    if only_yt or uneven:
+        for r in sends + receives:
+            r["status"] = "review"
+            r["comment"] = f"[{proto}] {r['base']}（{'YT の売買' if only_yt else 'WFLR での PT・LP の売買'}。自動判定の対象外）"
+        return
     for r in group_rows:
         if float(r.get("volume", "0")) <= 0:
             continue
@@ -759,11 +796,16 @@ def handle_spectra(group_rows, sends, receives, ctx) -> None:
             ctx["new_rows"].append(conv)
             r["base"] = ibt
             r["fee"] = "0"   # ガス代は変換の行 (出力対象) に残す
-        if _is_pt_token(r["base"]):
+        if _is_yt_token(r["base"]):
+            # PT と一緒に受け取る権利。元本は PT 側で管理するので、台帳には載せない
+            r["action"] = "SENDFEE"
+            r["status"] = "skip"
+            r["comment"] = f"[{proto}] {'Receive' if r.get('_dir') == 'in' else 'Return'} YT {r['base']}"
+        elif _is_pt_token(r["base"]) or _is_spt_token(r["base"]):
             incoming = r["action"] in ("BUY", "BONUS")
             r["action"] = "SENDFEE"
             r["status"] = "skip"
-            r["comment"] = f"[{proto}] {'Receive' if incoming else 'Redeem/Sell'} PT {r['base']}"
+            r["comment"] = f"[{proto}] {'Receive' if incoming else 'Redeem/Sell'} {'PT' if _is_pt_token(r['base']) else 'LP Token'} {r['base']}"
             r["_lp"] = (proto, "lp_in" if incoming else "lp_out")
         elif r["action"] in ("SELL", "SENDFEE"):
             r["action"] = "LEND"
@@ -782,31 +824,43 @@ def handle_spectra(group_rows, sends, receives, ctx) -> None:
 # ---------------------------------------------------------------------------
 
 def match_bridge(group_rows, sends, receives, ctx) -> bool:
-    return "Stargate" in ctx["to_name"] or ctx["method"] == "send" or ctx["method"].startswith("send(")
+    return ("Stargate" in ctx["to_name"] or ctx["method"] == "send" or ctx["method"].startswith(("send(", "sendOFT"))
+            or _lifi_bridge(ctx))
+
+
+def _lifi_bridge(ctx) -> bool:
+    """LI.FI (ほかのアプリの中からも使われる窓口) から別チェーンへ送る取引。同じチェーン内の交換は通常の Swap 判定に任せる。"""
+    return ctx["to_addr"] == LIFI and "tartBridgeTokensVia" in ctx["method"]
 
 
 def handle_bridge(group_rows, sends, receives, ctx) -> None:
+    # LI.FI で FLR だけを送ったときは、送る本体と手数料が一緒なので分けられない
+    only_flr = _lifi_bridge(ctx) and not any(r["base"] != "FLR" for r in sends)
+    # 送る前に別のトークンへ交換する取引 (swapAndStartBridge...) は、送っただけではないので「出力不要」とは案内しない
+    swapped = _lifi_bridge(ctx) and ctx["method"].startswith("swapAnd")
     for r in group_rows:
         if float(r.get("volume", "0")) <= 0:
             continue
-        if r["base"] == "FLR" and r["action"] in ("SELL", "SENDFEE"):
+        if r["base"] == "FLR" and r["action"] in ("SELL", "SENDFEE") and not only_flr:
             # 同梱のネイティブFLRはブリッジ手数料
             r["action"] = "SENDFEE"
             r["status"] = "export"
             r["comment"] = "[Bridge] Bridge Fee"
         elif r["action"] in ("SELL", "SENDFEE"):
             r["status"] = "review"
-            r["comment"] = f"[Bridge] Send {r['base']} to another chain (自分宛なら出力不要)"
+            r["comment"] = (f"[LI.FI] Swap {r['base']} して別チェーンへ送付（交換の分は Swap の計上が必要。受け取ったトークンと数量を確認してください）"
+                            if swapped else f"[Bridge] Send {r['base']} to another chain (自分宛なら出力不要)")
 
 
 # ---------------------------------------------------------------------------
-# Lending / Borrowing (Kinetic / Mystic)
+# Lending / Borrowing (Kinetic / Morpho・Mystic)
 # ---------------------------------------------------------------------------
 
 def match_lending(group_rows, sends, receives, ctx) -> bool:
     to_name = ctx["to_name"]
     return (
         "CErc20Delegat" in to_name
+        or "CNativeDelegat" in to_name  # Kinetic の FLR (kFLR)
         or "Lending " in to_name
         or "VaultV2" in to_name
         or "MorphoMarketV1AdapterV2" in to_name
@@ -818,9 +872,22 @@ def handle_lending(group_rows, sends, receives, ctx) -> None:
     method = ctx["method"]
     to_name = ctx["to_name"]
     if "VaultV2" in to_name or "Morpho" in to_name:
-        lending_protocol = "Mystic"
+        lending_protocol = "Morpho"
     else:
         lending_protocol = "Kinetic"
+    if ctx["own"] and ctx["native"] > 0:
+        # FLR は内部トランザクションで届く (引き出し・借入。返済では払いすぎた分の返金)
+        paid = next((r for r in group_rows if r["base"] == "FLR" and r["action"] == "SELL" and float(r["volume"]) > 0), None)
+        if paid:
+            paid["volume"] = format_decimal(max(Decimal(paid["volume"]) - ctx["native"], Decimal(0)))
+        else:
+            t = group_rows[0]
+            flr = {**{k: t.get(k) for k in ("timestamp", "source", "tx_hash", "block")}, "action": "BUY", "base": "FLR",
+                   "volume": format_decimal(ctx["native"]), "price": "", "counter": "JPY", "counter_volume": "",
+                   "fee": "0", "fee_ccy": "FLR", "status": "review", "comment": "[Transfer] Receive FLR", "_dir": "in"}
+            ctx["new_rows"].append(flr)
+            group_rows = group_rows + [flr]
+        ctx["native_done"].add(ctx["hash"])
 
     # 元本移動(LEND/RECOVER)は損益ゼロなのでCSVに出さない(skip)。
     # 利息 = 引出超過分は差分エンジンがBONUS行として自動生成する。
@@ -835,6 +902,7 @@ def handle_lending(group_rows, sends, receives, ctx) -> None:
             comment_fmt=f"[{lending_protocol}] Supply {{token}}",
             status="skip",
             lp_tag=(lending_protocol, "lend"),
+            receipt=ctx["to_addr"],
         )
     elif "redeem" in method or "withdraw" in method:
         _relabel_principal(
@@ -845,6 +913,7 @@ def handle_lending(group_rows, sends, receives, ctx) -> None:
             comment_fmt=f"[{lending_protocol}] Withdraw {{token}}",
             status="skip",
             lp_tag=(lending_protocol, "recover"),
+            receipt=ctx["to_addr"],
         )
     elif "borrow" in method:
         _relabel_principal(
@@ -868,8 +937,12 @@ def handle_lending(group_rows, sends, receives, ctx) -> None:
         )
 
 
-def _relabel_principal(group_rows, principal_actions, drop_actions, action, comment_fmt, status="skip", lp_tag=None) -> None:
-    """元本トークンの行を貸借アクションに書き換え、対になる受領トークン行を削除する。"""
+def _relabel_principal(group_rows, principal_actions, drop_actions, action, comment_fmt, status="skip", lp_tag=None,
+                       receipt="") -> None:
+    """
+    元本トークンの行を貸借アクションに書き換え、対になる預かり証トークンの行を削除する。
+    receipt: 預かり証を発行するコントラクト。それ以外から届いたトークン (報酬など) の行は残す。
+    """
     target_token_row = None
     for r in group_rows:
         if r["action"] in principal_actions and float(r.get("volume", "0")) > 0:
@@ -885,7 +958,9 @@ def _relabel_principal(group_rows, principal_actions, drop_actions, action, comm
             r["comment"] = comment_fmt.format(token=target_token)
             if lp_tag:
                 r["_lp"] = lp_tag
-        elif float(r.get("volume", "0")) > 0 and r["action"] in drop_actions:
+        elif (float(r.get("volume", "0")) > 0 and r["action"] in drop_actions
+              and (not receipt or (r.get("_tok") or ("", ""))[1] in ("", receipt)
+                   or r.get("counterparty") in (ZERO_ADDRESS, receipt))):
             r["_delete"] = True
 
 
@@ -957,7 +1032,6 @@ PROTOCOL_HANDLERS = [
     (match_sflr_unlock, handle_sflr_unlock),
     (match_spectra, handle_spectra),
     (match_vault, handle_vault),
-    (match_v3_position_manager, handle_v3_position_manager),
     (match_ichi_vault, handle_ichi_vault),
     (match_v2_lp, handle_v2_lp),
     (match_lending, handle_lending),
