@@ -95,7 +95,7 @@ def _handle_reward_pattern(group_rows, sends, receives, ctx) -> None:
     dex_name = ctx["dex_name"]
     m_name = method.split("(")[0]
     has_lp = any(_is_lp_token(r["base"]) for r in receives)
-    rewarding = _is_reward_call(ctx)
+    rewarding = _is_reward_call(ctx, receives)
     for r in receives:
         if (r["comment"].startswith("[Transfer]") and not _is_lp_token(r["base"]) and r["base"] != "xSPRK"
                 and (m_name in SALE_METHODS or (m_name in PRINCIPAL_RETURN_METHODS and not has_lp))):
@@ -126,8 +126,8 @@ def _handle_reward_pattern(group_rows, sends, receives, ctx) -> None:
                 r["action"] = "BONUS"
                 r["status"] = "export"
 
-                if dex_name and ("claim" in method or "multicall" in method):
-                    r["comment"] = f"[{dex_name}] Claim Delegate Rewards"
+                if (dex_name and ("claim" in method or "multicall" in method)) or _is_pair_reward(ctx, receives):
+                    r["comment"] = f"[{dex_name or 'BlazeSwap'}] Claim Delegate Rewards"
                 elif "harvestAllDividends" in method and r["base"] == "WFLR":
                     r["comment"] = "[SPRK Staking] Claim WFLR"
                 elif r["base"] == "stFLR":
@@ -140,14 +140,24 @@ def _handle_reward_pattern(group_rows, sends, receives, ctx) -> None:
                     _label_claim([r], method, ctx["tx_info"])
 
 
-def _is_reward_call(ctx) -> bool:
+def _is_reward_call(ctx, receives) -> bool:
     """自分が呼んだ、報酬の受け取りと言い切れる関数か。"""
     if not ctx["own"]:
         return False
     if dapps.is_reward_method(ctx["method"]):
         return True
     # LP の委任報酬 (BlazeSwap) や LP ステーキングの報酬 (Staker) は multicall の中で受け取る
-    return "multicall" in ctx["method"] and (ctx["dex_name"] == "BlazeSwap" or "Staker" in ctx["to_name"])
+    return "multicall" in ctx["method"] and (ctx["dex_name"] == "BlazeSwap" or "Staker" in ctx["to_name"] or _is_pair_reward(ctx, receives))
+
+
+def _is_pair_reward(ctx, receives) -> bool:
+    """
+    BlazeSwap のペアを直接呼んで、LP の報酬を受け取る multicall か
+    (中身は claimFtsoRewards = デリゲート報酬、claimAirdrops = FlareDrop)。どちらも WFLR で届く。
+    WFLR 以外も届くときは LP の解除かもしれないので含めない。
+    """
+    return ("multicall" in ctx["method"] and ctx["to_name"].startswith("BlazeSwap")
+            and all(r["base"] in ("WFLR", "FLR") for r in receives))
 
 
 def _receive_only_review(r, ctx) -> None:
@@ -565,7 +575,7 @@ def post_process_defi_groups(rows: list, flr_txs_by_hash: dict = None, shared: d
             # 例: BlazeSwap の multicall で LP の委任報酬 (WFLR) を受け取る
             # 自分が実行した claim 系の呼び出しで受け取っただけの分も報酬。相手はコントラクトなので
             # 「[Transfer]」(アドレス帳の登録対象) にしない
-            if not matched and receives and not sends and _is_reward_call(ctx):
+            if not matched and receives and not sends and _is_reward_call(ctx, receives):
                 _handle_reward_pattern(group_rows, sends, receives, ctx)
             if len(all_group_rows) > 1:
                 _consolidate_gas_fee(all_group_rows, [n for n in new_rows if n["tx_hash"] == tx_hash])

@@ -625,6 +625,7 @@ def handle_fassets_pool(group_rows, sends, receives, ctx) -> None:
 # 同じtx内での対応付けではなく、シェアトークンと vault のアドレスで判定する。
 VAULTS = {
     "earnXRP": ("Upshift", "FXRP", {"0x373d7d201c8134d4a2f7b5c63560da217e3dea28"}),
+    "EarnFLR": ("Upshift", "WFLR", {"0x74e3840c9168785c213bd8077119a0a1d0cf42dd"}),  # 預け入れ・引き出しは同じ Upshift の Vault 型
     "MXRPY": ("MXRPY", "FXRP", {"0x2439d4bb753a0f3777d4c9011afacc475ba6b951"}),
     "MoreFXRP+": ("More Markets", "FXRP", {
         "0x65ea525d8bb35f96a4e60958e86c86a849ad6506",  # 引き出しキュー (シェアの返却先)
@@ -632,6 +633,11 @@ VAULTS = {
     }),
 }
 VAULT_BY_ADDRESS = {a: share for share, (_, _, addrs) in VAULTS.items() for a in addrs}
+
+
+def _is_underlying(row, share) -> bool:
+    u = VAULTS[share][1]
+    return row["base"] == u or (u == "WFLR" and row["base"] == "FLR" and row["action"] in ("SELL", "BUY"))
 
 
 def _vault_of(row, shares_in_tx=()):
@@ -644,10 +650,10 @@ def _vault_of(row, shares_in_tx=()):
     if row["base"] in VAULTS:
         return row["base"]
     for share in shares_in_tx:
-        if row["base"] == VAULTS[share][1]:
+        if _is_underlying(row, share):
             return share
     share = VAULT_BY_ADDRESS.get(row.get("counterparty", ""))
-    if share and row["base"] == VAULTS[share][1]:
+    if share and _is_underlying(row, share):
         return share
     return None
 

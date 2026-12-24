@@ -257,6 +257,28 @@ def test_merkl_claim_stays_in_review():
     assert [r["comment"][:7] for r in c.rows() if r["status"] == "review"] == ["[Merkl]"]
 
 
+def test_blazeswap_pair_multicall_is_reward():
+    """BlazeSwap のペアを直接呼ぶ multicall で WFLR だけを受け取るのは、LP のデリゲート報酬・FlareDrop。"""
+    pair = "0x" + "66" * 20
+    c = Chain()
+    c.tx(pair, "multicall", name="BlazeSwapPair", moves=[(WFLR, "0x" + "67" * 20, ME, 4 * E18)])
+    assert brief(c.rows(), "export") == [("BONUS", "WFLR", 4, "JPY")]
+    c = Chain()  # 別のトークンも一緒に戻るなら、LP の解除かもしれない
+    c.tx(pair, "multicall", name="BlazeSwapPair", moves=[(WFLR, pair, ME, 4 * E18), (FXRP, pair, ME, 2 * E6)])
+    assert not brief(c.rows(), "export")
+
+
+def test_earnflr_queue():
+    earn, vault_ = "0x0c1d082d6e485be3a53ae42a6ef4f0de147bbc79", "0x74e3840c9168785c213bd8077119a0a1d0cf42dd"
+    TOKENS[earn] = ("EarnFLR", 18)
+    c = Chain()
+    c.tx(OTHER, "deposit", moves=[(WFLR, ME, OTHER, 100 * E18), (earn, ZERO, ME, 99 * E18)])
+    c.tx(vault_, "requestRedeem", moves=[(earn, ME, vault_, 99 * E18)])
+    assert not brief(c.rows(), "export", "review")
+    c.tx(vault_, "processAllClaimsByDate", sender=OTHER, moves=[(WFLR, vault_, ME, 101 * E18)])
+    assert brief(c.rows(), "export") == [("BONUS", "WFLR", 1, "JPY")]
+
+
 def test_unknown_vault_goes_to_review():
     rows = vault("0x" + "33" * 20, 105)
     assert not brief(rows, "export")
