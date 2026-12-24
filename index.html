@@ -8,6 +8,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Flare Tax for Cryptact</title>
   <meta name="description" content="Flare Networkの取引履歴をクリプタクトCSV形式で出力するツール">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link
@@ -1267,6 +1269,7 @@
       <div class="card panel doc">
         <h2 id="services">対応サービスと取引の種類</h2>
         <p>どのサービスの、どの取引に対応しているかの一覧です。<code>BONUS</code> などは CSV に書く種類です。細かい区分けは、下の「コメントの区分け一覧」の表で確認できます。</p>
+        <p class="note-box"><strong>ここに載っていることは、判定が正しいことを保証するものではありません。</strong>同じサービスでも、使い方や新しいコントラクトによっては、正しく区分けできないことがあります。出力した内容は必ずご自身で確認してください。くわしくは<a href="#disclaimer">免責事項</a>をご覧ください。</p>
         <div class="svc-legend">
           <span><span class="status-badge status-export">出力</span>CSV に出す</span>
           <span><span class="status-badge status-skip">出力しない</span>スキップ・差分計上</span>
@@ -1754,6 +1757,20 @@
 
         <p class="note-box">Cyclo（cysFLR）や Spectra（PT）などは Swap として出していますが、税務上の扱いが定まっていない取引です。ご自身で判断してください。</p>
 
+        <h2 id="tokens">対応トークンとクリプタクトの対応</h2>
+        <p>Flare のトークンを、クリプタクトの対応コインリストと<strong>コントラクトのアドレス</strong>で照合した表です（2026年12月24日時点）。名前が同じだけの別のコインは、対応コインとして扱いません。USDC.e・WETH・KII は、Flare のアドレスがリストに無いので、同じ価値のコインとして対応させています。</p>
+        <div class="table-wrapper">
+          <table>
+            <thead><tr><th>Flare での名前</th><th>CSVでの表記</th><th>クリプタクトでの扱い</th><th>価格データの期間</th><th style="min-width: 260px;">メモ</th></tr></thead>
+            <tbody id="tokenGuideBody"></tbody>
+          </table>
+        </div>
+        <ul>
+          <li><strong>この表に無いトークン</strong>は、カスタムコイン <code>USER-…</code> として出力します。扱いは「トークン設定」で変えられます。</li>
+          <li><strong>価格データの期間の外</strong>にある取引は、クリプタクトが時価を付けられないことがあります。取り込んだあとに確認してください。</li>
+          <li>LP や Vault の預かり証（kSFLR・earnXRP・PT など）はクリプタクトにありませんが、差分計上のサービスでは出力しないので、登録は不要です。</li>
+        </ul>
+
         <h2 id="labels">コメントの区分け一覧</h2>
         <p>一覧のコメント欄に出る <code>[大項目] 中項目</code> の意味です。<code>{トークン}</code> <code>{DEX}</code> などには実際の名前が入ります。「CSV」は出力される種類と、既定の扱い（出力・スキップ・要確認）です。</p>
         <p>コメントの末尾に付く語：<strong>差益</strong>＝元本を超えて戻った分（BONUS）、<strong>差損</strong>＝戻らなかった元本（LOSS）、<strong>利息</strong>＝借入額を超えて返した分（LOSS）、<strong>（自分のアドレス間）</strong>＝登録ウォレット同士の移動（スキップ）。</p>
@@ -2220,27 +2237,29 @@
     const NATIVE = 'native';
     const WFLR_ADDR = '0x1d80c49bbbcd1c0911346656b529df9e5c2f783d';
     const TOK_MODES = { custom: 'カスタム（USER-）', priced: '対応コイン・価格あり', noprice: '対応コイン・価格なし', scam: 'SCAM（スパム・出力しない）' };
-    // grid.cryptact.com/coins で確認済み (2026-07-07)
+    // クリプタクトの対応コインリスト (grid.cryptact.com/coins) と、コントラクトのアドレスで照合済み (2026-12-24)。
+    // from: Flare での名前、period: クリプタクトに価格データがある期間 (日本時間)。「区分けの考え方」の対応トークンの表にも使う
     const KNOWN_TOKENS = {
-      'native': { symbol: 'FLR', mode: 'priced', note: 'Flare' },
-      [WFLR_ADDR]: { symbol: 'WFLR', mode: 'priced', note: 'Wrapped Flare。クリプタクトの価格データは2025-11-20以降。「WFLRをFLRとして出力」がONならFLRで出力' },
-      '0xe7cd86e13ac4309349f30b3435a9d337750fc82d': { symbol: 'USDT0', mode: 'priced', note: 'USD₮0。クリプタクトではUSDT0' },
-      '0xfbda5f676cb37624f28265a144a48b0d6e87d3b6': { symbol: 'USDCE', mode: 'priced', note: 'USDC.e（Stargate）。クリプタクトではUSDCE' },
-      '0x0b38e83b86d491735feaa0a791f65c2b99535396': { symbol: 'USDT', mode: 'priced', note: 'Tether USD。クリプタクトのUSDTと同じ価格として扱う' },
-      '0xe6505f92583103af7ed9974dec451a7af4e3a3be': { symbol: 'JOULE', mode: 'priced', note: 'Joule。価格データは2024-03-15以降' },
-      '0x1502fa4be69d526124d453619276faccab275d3d': { symbol: 'ETH', mode: 'priced', same: true, note: 'WETH（Stargate でブリッジした ETH）。ETHとして扱う（2026-11-01決定、FXRP→XRP と同じ考え方）。クリプタクトのWETHは別コインなので使わない' },
-      '0x9aa42de5ec6f3b3bbf252bf8ac81acb338d888b7': { symbol: 'GANJA', mode: 'custom', note: 'GanjaFlare。クリプタクトに無し（2026-10-01確認）' },
-      '0x140d8d3649ec605cf69018c627fb44ccc76ec89f': { symbol: 'HELION', mode: 'noprice', note: 'Helion。HLNのままだと別物のHolonusになるのでHELION。取引時点の価格データなし' },
-      '0x12e605bc104e93b45e1ad99f9e555f659051c2bb': { symbol: 'SFLR', mode: 'noprice', note: 'Sceptre Staked FLR。クリプタクトにSFLRはあるが価格データなし' },
-      '0xad552a648c74d49e10027ab8a618a3ad4901c5be': { symbol: 'XRP', mode: 'priced', same: true, note: 'FXRP（Flare Bridged XRP）。XRPとして扱う（2026-10-03決定、XRPL Tax側と共通）。ミント・償還はXRPと同じコインなので記録しない' },
-      '0x657097cc15fdec9e383db8628b57ea4a763f2ba0': { symbol: 'SPRK', mode: 'custom', note: 'SparkDEX。クリプタクトのSPRKは別物（Sparkster）なのでカスタム' },
-      '0xd38220cff996a73e9110aaca64e02d581b83a0cd': { symbol: 'JOULE', mode: 'priced', same: true, note: 'Kii。JOULEをステーキングするためのトークンで、JOULEと1:1で交換・解除できるのでJOULEとして出力（WFLR→FLRと同じ考え方）' },
-      '0xff56eb5b1a7faa972291117e5e9565da29bc808d': { symbol: 'APS', mode: 'custom', note: 'Apsis。クリプタクトに無し' },
-      '0x96b41289d90444b8add57e6f265db5ae8651df29': { symbol: 'EUSDT', mode: 'custom', note: 'Enosys USDT。クリプタクトに無し' },
-      '0x4c18ff3c89632c3dd62e796c0afa5c07c4c1b2b3': { symbol: 'STXRP', mode: 'custom', note: 'Firelight stXRP。クリプタクトに無し' },
-      '0x0988c6ba244a90c07a917ebe609eb3264be716ff': { symbol: 'STFLR', mode: 'custom', note: 'SparkDEX Staked FLR。クリプタクトに無し' },
-      '0x26a1fab310bd080542dc864647d05985360b16a5': { symbol: 'FLRETH', mode: 'custom', note: 'Flare Staked Ether（Dinero）。クリプタクトに無し' },
-      '0x6cd3a5ba46fa254d4d2e3c2b37350ae337e94a0f': { symbol: 'CDP', mode: 'custom', note: 'CDP Dollar（Enosys Loans）。クリプタクトに無し' },
+      'native': { from: 'FLR', period: '2023-01-10〜', symbol: 'FLR', mode: 'priced', note: 'Flare' },
+      [WFLR_ADDR]: { from: 'WFLR', period: '2025-11-20〜', symbol: 'WFLR', mode: 'priced', note: 'Wrapped Flare。クリプタクトの価格データは2025-11-20以降。「WFLRをFLRとして出力」がONならFLRで出力' },
+      '0xe7cd86e13ac4309349f30b3435a9d337750fc82d': { from: 'USD₮0', period: '2025-10-04〜', symbol: 'USDT0', mode: 'priced', note: 'USD₮0。クリプタクトではUSDT0。2025-10-03以前は価格データなし' },
+      '0xfbda5f676cb37624f28265a144a48b0d6e87d3b6': { from: 'USDC.e', period: '2022-07-27〜', symbol: 'USDCE', mode: 'priced', note: 'USDC.e（Stargate）。クリプタクトではUSDCE' },
+      '0x0b38e83b86d491735feaa0a791f65c2b99535396': { from: 'USDT', period: '2017-03-30〜', symbol: 'USDT', mode: 'priced', note: 'Tether USD。クリプタクトのUSDTと同じ価格として扱う' },
+      '0xe6505f92583103af7ed9974dec451a7af4e3a3be': { from: 'JOULE', period: '2024-03-15〜2026-11-11', symbol: 'JOULE', mode: 'priced', note: 'Joule。クリプタクトの価格データは2026-11-11で止まっている（2026-12-24確認）' },
+      '0x1502fa4be69d526124d453619276faccab275d3d': { from: 'WETH', period: '2016-03-03〜', symbol: 'ETH', mode: 'priced', same: true, note: 'WETH（Stargate でブリッジした ETH）。ETHとして扱う（2026-11-01決定、FXRP→XRP と同じ考え方）。クリプタクトのWETHは別コインなので使わない' },
+      '0x9aa42de5ec6f3b3bbf252bf8ac81acb338d888b7': { from: 'GANJA', symbol: 'GANJA', mode: 'custom', note: 'GanjaFlare。クリプタクトに無し（クリプタクトのGANJAは別物のtrees.finance）' },
+      '0x140d8d3649ec605cf69018c627fb44ccc76ec89f': { from: 'HLN', symbol: 'HELION', mode: 'noprice', note: 'Helion。HLNのままだと別物のHolonusになるのでHELION。取引時点の価格データなし' },
+      '0x22757fb83836e3f9f0f353126cacd3b1dc82a387': { from: 'FLX', symbol: 'FLAREFOXINU', mode: 'noprice', note: 'FlareFox。クリプタクトにFLAREFOXINUとしてあるが価格データなし（クリプタクトのFLXは別物のFelixo Coin）' },
+      '0x12e605bc104e93b45e1ad99f9e555f659051c2bb': { from: 'sFLR', symbol: 'SFLR', mode: 'noprice', note: 'Sceptre Staked FLR。クリプタクトにSFLRはあるが価格データなし' },
+      '0xad552a648c74d49e10027ab8a618a3ad4901c5be': { from: 'FXRP', period: '2014-08-14〜', symbol: 'XRP', mode: 'priced', same: true, note: 'FXRP（Flare Bridged XRP）。XRPとして扱う（2026-10-03決定、XRPL Tax側と共通）。ミント・償還はXRPと同じコインなので記録しない' },
+      '0x657097cc15fdec9e383db8628b57ea4a763f2ba0': { from: 'SPRK', symbol: 'SPRK', mode: 'custom', note: 'SparkDEX。クリプタクトのSPRKは別物（Sparkster）なのでカスタム' },
+      '0xd38220cff996a73e9110aaca64e02d581b83a0cd': { from: 'KII', period: '2024-03-15〜2026-11-11', symbol: 'JOULE', mode: 'priced', same: true, note: 'Kii。JOULEをステーキングするためのトークンで、JOULEと1:1で交換・解除できるのでJOULEとして出力（WFLR→FLRと同じ考え方）' },
+      '0xff56eb5b1a7faa972291117e5e9565da29bc808d': { from: 'APS', symbol: 'APS', mode: 'custom', note: 'Apsis。クリプタクトに無し' },
+      '0x96b41289d90444b8add57e6f265db5ae8651df29': { from: 'eUSDT', symbol: 'EUSDT', mode: 'custom', note: 'Enosys USDT。クリプタクトに無し' },
+      '0x4c18ff3c89632c3dd62e796c0afa5c07c4c1b2b3': { from: 'stXRP', symbol: 'STXRP', mode: 'custom', note: 'Firelight stXRP。クリプタクトに無し' },
+      '0x0988c6ba244a90c07a917ebe609eb3264be716ff': { from: 'stFLR', symbol: 'STFLR', mode: 'custom', note: 'SparkDEX Staked FLR。クリプタクトに無し' },
+      '0x26a1fab310bd080542dc864647d05985360b16a5': { from: 'flrETH', symbol: 'FLRETH', mode: 'custom', note: 'Flare Staked Ether（Dinero）。クリプタクトに無し' },
+      '0x6cd3a5ba46fa254d4d2e3c2b37350ae337e94a0f': { from: 'CDP', symbol: 'CDP', mode: 'custom', note: 'CDP Dollar（Enosys Loans）。クリプタクトに無し' },
       '0x0b28416ad07a7e20cd29b6a7693e020e49894c3f': { symbol: 'USD.a', mode: 'scam', note: 'Atomic Dollar • Gitos.org（現 Flare Dollar • Owem.org）。URLに誘導するスパム' },
     };
     let tokenMeta = {};  // バックエンドの data.tokens: {アドレス: {symbol, name}}
@@ -2287,6 +2306,22 @@
         .map(([a, raw]) => `${raw} は ${KNOWN_TOKENS[a].symbol}`);
       return [...new Set(notes)].join('、');
     }
+
+    // 「区分けの考え方」の対応トークンの表。組み込みの確認済み (KNOWN_TOKENS) をそのまま並べる
+    function renderTokenGuide() {
+      const order = ['priced', 'noprice', 'custom'];
+      const badge = { priced: 'status-export', noprice: 'status-export', custom: 'status-skip' };
+      document.getElementById('tokenGuideBody').innerHTML = Object.entries(KNOWN_TOKENS)
+        .filter(([, t]) => order.includes(t.mode))
+        .sort((a, b) => order.indexOf(a[1].mode) - order.indexOf(b[1].mode))
+        .map(([addr, t]) => {
+          const csv = addr === WFLR_ADDR ? 'FLR' : (t.mode === 'custom' ? 'USER-' : '') + t.symbol;
+          const name = addr === NATIVE ? escapeHtml(t.from)
+            : `<a class="tx-link" href="https://flare-explorer.flare.network/token/${addr}" target="_blank" rel="noopener">${escapeHtml(t.from)}</a>`;
+          return `<tr><td>${name}</td><td><code>${escapeHtml(csv)}</code></td><td><span class="status-badge ${badge[t.mode]}">${TOK_MODES[t.mode]}</span></td><td>${t.period || 'なし'}</td><td>${escapeHtml(t.note)}</td></tr>`;
+        }).join('');
+    }
+    renderTokenGuide();
 
     function setTokenMode(addr, mode) {
       const ts = getTokenSettings();

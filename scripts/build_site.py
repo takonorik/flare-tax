@@ -17,7 +17,7 @@ import sys
 import unicodedata
 
 # 画面と、ブラウザの中で動かす Python (web/worker.js が読みに来るもの)
-FILES = ["index.html", ".nojekyll", "web/worker.js", "web/httpx.py"] + sorted(glob.glob("flare_tax/*.py"))
+FILES = ["index.html", "favicon.svg", "apple-touch-icon.png", ".nojekyll", "web/worker.js", "web/httpx.py"] + sorted(glob.glob("flare_tax/*.py"))
 SALT = "flare-tax:"
 
 
