@@ -21,6 +21,9 @@ from .postprocess import (
     post_process_wflr_mints,
 )
 
+DERIVE_NOTE = ("Derive への入出金があります。オプションや Perps の損益は Flare の外で決まるため、この CSV には入っていません。"
+               "Derive の取引履歴を見て、別に計上してください。")
+
 
 def classify_wallet(
     flr_txs: list,
@@ -191,7 +194,7 @@ def build_result(
         "export_count": export_count,
         "skip_count": skip_count,
         "review_count": review_count,
-        "warnings": warnings or [],
+        "warnings": (warnings or []) + ([DERIVE_NOTE] if any(r["comment"].startswith("[Derive]") for r in rows) else []),
         "notices": notices or [],
         "lp_positions": lp_positions,
         "tokens": tokens,

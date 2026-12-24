@@ -132,6 +132,8 @@ for _a, _p in (("0xd764d1fafc35752f13fbe9a93441bedf990ded67", "Upshift"), ("0x6a
                ("0x533699f7cd42f2e4e3fbed90864e1fc4367ceb41", "Upshift"), ("0xfac052896efdfd10611e9590a336ba731418e19a", "MXRPY")):
     SHARE_VAULTS[_a] = (_p, "FXRP", True, ())
 
+# Derive の FXRP 用ブリッジ (docs.derive.xyz の Custom Bridges に載っている Flare 側の窓口)
+DERIVE_BRIDGE = "0x8f8c29b0271d4c60435daf148df4a84edcb21c98"
 LODESTAR_BOOK = "0x9b479f47ef25e0ed2134f38d3c4e1022a8695ed8"
 
 # 同じトークンを預けて、同じトークンが戻る場所 (ステーキング・ロック・注文用の保管庫)。
@@ -1039,6 +1041,30 @@ def handle_locker(g, sends, receives, ctx):
 
 
 # ---------------------------------------------------------------------------
+# Derive (オプション・Perps。取引と決済は Flare の外)
+# ---------------------------------------------------------------------------
+
+def match_derive(g, sends, receives, ctx):
+    return any(r.get("counterparty") == DERIVE_BRIDGE for r in _live(g))
+
+
+def handle_derive(g, sends, receives, ctx):
+    """
+    証拠金の FXRP を出し入れする窓口。自分の口座への移動なので、預けた分までの戻りはスキップ。
+    オプションや Perps の損益は Flare の外で USDC で決まるので、ここには出てこない。
+    超えて戻った分は、Derive の中で買った分か利息か分からないので要確認。
+    """
+    for r in _live(g):
+        if r["base"] == "FLR":
+            if not _incoming(r):  # 送付に添えた FLR は LayerZero の手数料
+                r.update(action="SENDFEE", status="export", comment="[Derive] Bridge Fee")
+        elif r.get("counterparty") == DERIVE_BRIDGE:
+            _ledger(r, "Derive", f"Derive:{r['base']}", f"[Derive] 証拠金の{'引き出し' if _incoming(r) else '預け入れ'} {r['base']}",
+                    _async=True, _excess="review",
+                    _excess_comment=f"[Derive] {r['base']} の受け取り（預けた分を超えています。Derive の取引履歴で理由を確認してください）")
+
+
+# ---------------------------------------------------------------------------
 # 返金・LP の直接解除
 # ---------------------------------------------------------------------------
 
@@ -1075,6 +1101,7 @@ HANDLERS = [
     (match_finalize, handle_finalize),
     (match_lodestar, handle_lodestar),
     (match_shares, handle_shares),
+    (match_derive, handle_derive),
     (match_locker, handle_locker),
     (match_pair_burn, handle_pair_burn),
 ]

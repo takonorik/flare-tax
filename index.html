@@ -1651,6 +1651,34 @@
           </div>
         </div>
 
+        <h3 class="svc-cat" id="svc-unsupported">対応していないサービス</h3>
+        <p>次のものは、このツールだけでは正しく計算できません。使ったことがある場合は、ご自身で確認して計上してください。</p>
+        <div class="svc-grid">
+          <div class="svc-card">
+            <div class="svc-name">Derive<small>オプション・Perps</small></div>
+            <ul class="svc-rows">
+              <li><span>証拠金（FXRP）の出し入れ</span><span class="svc-pills"><span class="status-badge status-skip">スキップ</span></span></li>
+              <li><span>預けた量を超えて戻った分</span><span class="svc-pills"><span class="status-badge status-review">要確認</span></span></li>
+              <li><span>オプション・Perps の損益</span><span class="svc-pills"><span class="status-badge status-review">対象外</span></span></li>
+            </ul>
+            <p class="svc-why"><b>判断基準</b>証拠金は自分の口座への移動なので、損益にしません。オプションの損益は Flare の外で、USDC で決まります。ウォレットの履歴には出てこないので、Derive の取引履歴から別に計上してください。</p>
+          </div>
+          <div class="svc-card">
+            <div class="svc-name">Merkl<small>報酬の配布</small></div>
+            <ul class="svc-rows">
+              <li><span>報酬の受け取り</span><span class="svc-pills"><span class="status-badge status-review">要確認</span></span></li>
+            </ul>
+            <p class="svc-why"><b>判断基準</b>Flare での受け取り例を確認できていないため、自動で BONUS にはしません。</p>
+          </div>
+          <div class="svc-card">
+            <div class="svc-name">Rubic<small>交換・ブリッジの窓口</small></div>
+            <ul class="svc-rows">
+              <li><span>Rubic からの取引</span><span class="svc-pills"><span class="status-badge status-review">保証なし</span></span></li>
+            </ul>
+            <p class="svc-why"><b>判断基準</b>Flare での専用コントラクトを確認できていません。実際に通った先が対応済みのサービスなら、そのサービスの取引として判定します。</p>
+          </div>
+        </div>
+
         <h2>基本の扱い</h2>
         <div class="table-wrapper">
           <table>

@@ -119,6 +119,9 @@ def _handle_reward_pattern(group_rows, sends, receives, ctx) -> None:
         else:
             if r["status"] == "skip" and r["base"] in ("WFLR", "rFLR"):
                 pass
+            elif ctx["to_addr"] == MERKL_DISTRIBUTOR:
+                r["action"], r["status"] = "BUY", "review"
+                r["comment"] = f"[Merkl] {method.split('(')[0]} {r['base']}（対応していないサービス。報酬の受け取りなら BONUS）"
             else:
                 r["action"] = "BONUS"
                 r["status"] = "export"
@@ -161,7 +164,9 @@ PRINCIPAL_RETURN_METHODS = {"withdraw", "withdrawAll", "unstake", "exit", "leave
 # NFT マーケットなどで売った代金の受け取り
 SALE_METHODS = {"acceptOffer", "acceptBid"}
 # コントラクト名 → 表示名 (サービス名が分かるもの)
-CLAIM_NAMES = {"Unitroller": "Kinetic", "CTokenRewards": "Kinetic", "Distributor": "Merkl"}
+CLAIM_NAMES = {"Unitroller": "Kinetic", "CTokenRewards": "Kinetic"}
+# Merkl の報酬の配布元。Flare での受け取り例を確かめられていないので、BONUS と決めずに要確認のままにする
+MERKL_DISTRIBUTOR = "0x918261fa5dd9c3b1358ca911792e9bdf3c5cca35"
 
 
 def _label_claim(receives, method, tx_info) -> None:

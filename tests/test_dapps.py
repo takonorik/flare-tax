@@ -237,6 +237,26 @@ def test_lifi_swap_and_bridge_goes_to_review():
     assert not any("出力不要" in r["comment"] for r in rows if r["status"] == "review")
 
 
+@pytest.mark.parametrize("back,review", [(98, []), (103, [("BUY", "FXRP", 3, "JPY")])])
+def test_derive_collateral_is_not_income(back, review):
+    """Derive への証拠金の出し入れは損益にしない。オプションの損益が入っていないことは案内する。"""
+    c = Chain()
+    c.tx(d.DERIVE_BRIDGE, "send", value=E18, moves=[(FXRP, ME, d.DERIVE_BRIDGE, 100 * E6)])
+    c.tx(OTHER, "lzReceive", sender=OTHER, moves=[(FXRP, d.DERIVE_BRIDGE, ME, back * E6)])
+    rows = c.rows()
+    assert brief(rows, "export") == [("SENDFEE", "FLR", 1, "JPY")]
+    assert [(a, b, v, k) for a, b, v, k in brief(rows, "review") if b == "FXRP" and v] in (review, [("BONUS",) + r[1:] for r in review])
+    assert not any("BONUS" == r["action"] and r["status"] == "export" for r in rows)
+
+
+def test_merkl_claim_stays_in_review():
+    from flare_tax.postprocess import MERKL_DISTRIBUTOR as M
+    c = Chain()
+    c.tx(M, "claim", name="Distributor", moves=[(FXRP, M, ME, 5 * E6)])
+    assert not brief(c.rows(), "export")
+    assert [r["comment"][:7] for r in c.rows() if r["status"] == "review"] == ["[Merkl]"]
+
+
 def test_unknown_vault_goes_to_review():
     rows = vault("0x" + "33" * 20, 105)
     assert not brief(rows, "export")
